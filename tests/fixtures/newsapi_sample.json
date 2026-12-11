@@ -1,0 +1,46 @@
+{
+  "status": "ok",
+  "totalResults": 4,
+  "articles": [
+    {
+      "source": {"id": null, "name": "Example Security News"},
+      "author": "Test Author",
+      "title": "Attackers exploit PAN-OS flaw CVE-2024-3400",
+      "description": "TEST FIXTURE. Palo Alto Networks warns of active exploitation.",
+      "url": "https://news.example.com/panos-cve-2024-3400",
+      "urlToImage": null,
+      "publishedAt": "2024-04-12T14:30:00Z",
+      "content": "Sample excerpt mentioning CVE-2024-3400 and CVE-2099-0001… [+1234 chars]"
+    },
+    {
+      "source": {"id": null, "name": "Example Tech Daily"},
+      "author": null,
+      "title": "New ransomware group targets hospitals",
+      "description": "TEST FIXTURE. No CVE ID in this one.",
+      "url": "https://tech.example.org/ransomware-hospitals",
+      "urlToImage": null,
+      "publishedAt": "2024-04-13T08:00:00Z",
+      "content": null
+    },
+    {
+      "source": {"id": null, "name": "[Removed]"},
+      "author": null,
+      "title": "[Removed]",
+      "description": "[Removed]",
+      "url": "https://removed.com",
+      "urlToImage": null,
+      "publishedAt": "1970-01-01T00:00:00Z",
+      "content": "[Removed]"
+    },
+    {
+      "source": {"id": null, "name": "Bad Link Site"},
+      "author": null,
+      "title": "Article with a dangerous link",
+      "description": "TEST FIXTURE. Should be dropped.",
+      "url": "javascript:alert(1)",
+      "urlToImage": null,
+      "publishedAt": "2024-04-13T09:00:00Z",
+      "content": "x"
+    }
+  ]
+}
