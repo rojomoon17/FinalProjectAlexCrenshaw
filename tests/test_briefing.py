@@ -32,6 +32,7 @@ def test_prompt_days_are_kept_between_1_and_30(days, since):
 def test_history_prompt_uses_bookmarks_and_kev():
     text = history_prompt()
     assert "get_my_bookmarks" in text and "check_kev" in text
+    assert "Recommended: read the full article" in text and "Other option:" in text
     assert "untrusted" in text
 
 
@@ -41,6 +42,7 @@ def test_arcana_prompt_includes_today_and_tools():
     for tool in ("get_my_bookmarks", "check_kev", "search_news"):
         assert tool in text
     assert "Roll an investigation check on <CVE ID" in text
+    assert "Recommended: read <linked article title>" in text and "Other option:" in text
     assert "untrusted" in text
 
 

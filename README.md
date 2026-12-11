@@ -295,8 +295,8 @@ You can also name a period: *"perception check for this month"*.
 **History check.** Calls `get_my_bookmarks`, looks up each exploited CVE with `check_kev`, and
 ranks the bookmarks: actively exploited first (ransomware use or a close or past CISA deadline
 first), then bookmarks whose note shows you meant to act, then others citing CVEs, then the rest.
-It lists the top 3 to read first with reasons, one line for each of the others, and any patterns
-or stale bookmarks. It says that its summaries only use titles and snippets, not full articles.
+It lists the top 3 with reasons, one line for each of the others, and any patterns or stale
+bookmarks. It says that its summaries only use titles and snippets, not full articles.
 
 **Arcana check.** Collects every CVE ID in your bookmarks and looks each up with `check_kev`.
 For each one in KEV it reports what's **known** (the flaw in plain English, weakness type,
@@ -304,9 +304,17 @@ ransomware use, date added) and what's **planned** (CISA's required action and f
 marked past due or days left), your bookmarks and notes that mention it, and related stories from
 your feed via `search_news`. It then lists the bookmarked CVEs that aren't in KEV ("not listed",
 not "safe") and ends with **research next**: the NVD page, CISA's reference links, the CWE page,
-and open questions, plus up to 3 suggested investigation checks (ready-to-use lines such as
-*"Roll an investigation check on CVE-2024-3400"*) for the CVEs most worth a deeper look, with a
-reason for each. It suggests research but doesn't search the web unless you ask.
+and open questions, plus up to 3 suggested next steps for the CVEs most worth a deeper look. It suggests research but doesn't search the web unless you ask.
+
+**Read the article, or investigate?** For each top bookmark (history check) and each suggested
+next step (arcana check), the skill picks **one** primary recommendation: read the full article
+when that article is likely to hold what matters (in-depth analysis, affected versions,
+workarounds, indicators of compromise, an answer to a question in your note, or a story that isn't
+about one CVE), or *"Roll an investigation check on …"* when the bigger picture matters more (the
+CVE is in several stories, the article is a short brief, the question is who is affected or who
+must act, or the deadline is close). The other option follows as a one-line side note explaining
+why it wasn't picked. It judges from titles, snippets, KEV data and your notes, and says when
+it's a close call.
 
 **Investigation check.** Give it a CVE ID, an exploit nickname or a product. For a nickname it
 first searches your feed and works out which CVE the matching articles are about (or says it
@@ -414,7 +422,9 @@ This section separates what the AI did from what I did.
 - Came up with "Roll an arcana check" for the KEV details and research leads on my bookmarked
   exploits, and decided to store KEV's reference links and weakness types for it, and that it
   should suggest research rather than search the web on its own.
-- Asked for the arcana check to recommend investigation checks in its research suggestions.
+- Asked for the arcana check to recommend investigation checks in its research suggestions, and
+  for the arcana and history checks to choose between reading the full article and an
+  investigation check, with a side note on the option not picked.
 - Came up with "Roll an investigation check" after following up an arcana check by asking what an
   exploit was affecting and who needed to worry about it, and specified what it should cover:
   every article with the CVE, likely related articles without one, and who needs to act and why.

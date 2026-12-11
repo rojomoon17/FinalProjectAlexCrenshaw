@@ -38,8 +38,10 @@ cared about.
 
 ### Read first
 The top 3 (or fewer), each with: linked title, source, one or two sentences on what
-it's about, and why it's worth reading now (the exploited CVE and its deadline, or what
-the user's note says).
+it's about, and why it matters now (the exploited CVE and its deadline, or what the
+user's note says). Then:
+**Recommended:** read the full article, or `Roll an investigation check on <...>`
+*Other option:* the one not picked, and why (one line).
 
 ### The rest
 Every other bookmark, one line each in ranked order: linked title, one-line summary,
@@ -49,6 +51,24 @@ and the user's note if they left one.
 One or two sentences on recurring vendors, CVEs or themes, and any bookmarks that look
 stale (old and not exploited) the user might clear out on the Bookmarks page.
 ```
+
+## Read or investigate?
+
+For each "Read first" item, pick ONE primary recommendation and give the
+other as a short side note saying why it wasn't picked:
+- Recommend reading the full article when that one article is likely to hold what
+  matters: an in-depth analysis, research write-up or advisory coverage (technical
+  details, affected versions, workarounds, indicators of compromise), a snippet that
+  promises specifics the summary can't give, a question in the user's note it seems
+  to answer, or a story that isn't about one vulnerability (a breach, policy, trend)
+  or has no CVE ID.
+- Recommend `Roll an investigation check on <CVE ID or nickname>` when the bigger
+  picture matters more than any single article: the CVE appears across several
+  stories, the article is a short news brief, the open question is who is affected or
+  who needs to act, related coverage without the CVE ID probably exists, or the CISA
+  deadline is past or close and the user needs the overall picture fast.
+Judge from the title, snippet, KEV data and the user's notes only, and say so if
+it's a close call.
 
 ## Rules
 

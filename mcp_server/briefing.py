@@ -89,8 +89,26 @@ Write it in this format:
 
 ### Read first
 The top 3 (or fewer), each with: the title as a link, the source, one or two sentences
-on what it's about, and why it's worth reading now (the exploited CVE and its deadline,
-or what my note says).
+on what it's about, and why it matters now (the exploited CVE and its deadline, or
+what my note says). Then:
+Recommended: read the full article, or "Roll an investigation check on <...>"
+Other option: the one not picked, and why (one line).
+
+Read or investigate? For each "Read first" item, pick ONE primary recommendation
+and give the other as a short side note saying why it wasn't picked:
+- Recommend reading the full article when that one article is likely to hold what
+  matters: an in-depth analysis, research write-up or advisory coverage (technical
+  details, affected versions, workarounds, indicators of compromise), a snippet that
+  promises specifics the summary can't give, a question in my note it seems to
+  answer, or a story that isn't about one vulnerability (a breach, policy, trend) or
+  has no CVE ID.
+- Recommend "Roll an investigation check on <CVE ID or nickname>" when the bigger
+  picture matters more than any single article: the CVE appears across several
+  stories, the article is a short news brief, the open question is who is affected or
+  who needs to act, related coverage without the CVE ID probably exists, or the CISA
+  deadline is past or close and I need the overall picture fast.
+Judge from the title, snippet, KEV data and my notes only, and say so if it's a
+close call.
 
 ### The rest
 Every other bookmark, one line each in ranked order: linked title, one-line summary,
@@ -147,12 +165,29 @@ advisories and patches), the CWE page, and the open questions worth answering (f
 example: is there a patch for my version, is ransomware use unknown rather than
 ruled out, are there detection steps).
 
-**Suggested investigation checks.** Recommend up to 3 CVEs worth a deeper look, most
-important first, each as a ready-to-use line with a one-sentence reason:
+Suggested next steps. Up to 3 CVEs worth a deeper look, most important first
+(past or close deadline, known ransomware use, several bookmarks or stories mention
+it, likely coverage without the CVE ID, or unclear who is affected). For each:
+Recommended: read <linked article title>, or
 Roll an investigation check on <CVE ID or the exploit's nickname from the articles>
-Good reasons: the fix deadline is past or close, known ransomware use, several
-bookmarks or feed stories mention it, related coverage without the CVE ID probably
-exists, or the articles don't say who is affected. Skip this if nothing stands out.
+Other option: the one not picked, and why (one line).
+Use this rule to choose:
+For each one, pick ONE primary recommendation and give the
+other as a short side note saying why it wasn't picked:
+- Recommend reading the full article when that one article is likely to hold what
+  matters: an in-depth analysis, research write-up or advisory coverage (technical
+  details, affected versions, workarounds, indicators of compromise), a snippet that
+  promises specifics the summary can't give, a question in my note it seems to
+  answer, or a story that isn't about one vulnerability (a breach, policy, trend) or
+  has no CVE ID.
+- Recommend "Roll an investigation check on <CVE ID or nickname>" when the bigger
+  picture matters more than any single article: the CVE appears across several
+  stories, the article is a short news brief, the open question is who is affected or
+  who needs to act, related coverage without the CVE ID probably exists, or the CISA
+  deadline is past or close and I need the overall picture fast.
+Judge from the title, snippet, KEV data and my notes only, and say so if it's a
+close call.
+Skip this section if nothing stands out.
 
 End by offering to run one of the suggested investigation checks or research a lead.
 
