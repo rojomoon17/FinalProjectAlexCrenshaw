@@ -12,12 +12,21 @@ from app.extensions import db
 def register_cli(app):
     @app.cli.command("init-db")
     def init_db():
-        """Create any database tables that don't exist yet. Safe to run again:
-        it never deletes or changes existing tables or data."""
+        """Create any database tables that don't exist yet. Safe to run again: it
+        never changes tables holding your data (users, topics, articles, bookmarks)."""
         from app import models  # noqa: F401  (import so SQLAlchemy knows every table)
+        from app.services.kev import kev_table_is_outdated
+
+        # The KEV table gained columns (notes, cwes). It only holds the downloaded
+        # catalog, so an old copy is simply dropped and re-created.
+        rebuilt_kev = kev_table_is_outdated()
+        if rebuilt_kev:
+            models.KevEntry.__table__.drop(db.engine)
 
         db.create_all()
         click.echo("Database tables created (existing ones were left alone).")
+        if rebuilt_kev:
+            click.echo("The KEV table was rebuilt for new columns. Run `flask sync-kev` to refill it.")
 
     @app.cli.command("sync-kev")
     def sync_kev_command():

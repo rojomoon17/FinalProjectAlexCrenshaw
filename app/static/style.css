@@ -468,6 +468,7 @@ textarea { resize: vertical; min-height: 4.5rem; }
 }
 .kev-details dt { color: var(--muted); }
 .kev-details dd { margin: 0; color: var(--text-dim); }
+.kev-links a { display: block; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .kev-details { grid-template-columns: 1fr; } .kev-details dd { margin-bottom: 0.4rem; } }
 
 /* --------------------------------------------------------- Topics page */

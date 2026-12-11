@@ -13,9 +13,18 @@ import pytest
 import requests
 
 from app.extensions import db
-from app.models import KevEntry, SyncLog
+from app.models import KevEntry, SyncLog, User
 from app.services import kev
-from app.services.kev import KevSyncError, kev_matches, lookup_kev, parse_kev, sync_kev
+from app.services.kev import (
+    KevSyncError,
+    kev_cwe_list,
+    kev_links,
+    kev_matches,
+    kev_table_is_outdated,
+    lookup_kev,
+    parse_kev,
+    sync_kev,
+)
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "kev_sample.json").read_text())
 
@@ -58,6 +67,31 @@ def synced(app, monkeypatch):
 def test_parse_skips_invalid_ids_and_duplicates(app):
     ids = sorted(entry.cve_id for entry in parse_kev(SAMPLE))
     assert ids == ["CVE-2021-44228", "CVE-2023-20198", "CVE-2024-3400"]
+
+
+def test_parse_keeps_notes_and_valid_cwes(app):
+    entries = {entry.cve_id: entry for entry in parse_kev(SAMPLE)}
+    assert entries["CVE-2021-44228"].cwes == "CWE-917"
+    assert entries["CVE-2023-20198"].cwes == "CWE-269"  # "not-a-cwe" dropped
+    assert kev_links(entries["CVE-2023-20198"].notes) == [
+        "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/"
+        "cisco-sa-iosxe-webui-privesc-j22SaA4z",
+        "https://nvd.nist.gov/vuln/detail/CVE-2023-20198",
+    ]
+    assert entries["CVE-2021-44228"].notes == ""
+
+
+def test_kev_links_only_returns_web_links():
+    notes = "javascript:alert(1) ; see advisory ; http://a.example/1 ; ftp://b.example"
+    assert kev_links(notes) == ["http://a.example/1"]
+    assert kev_links(None) == []
+    many = " ; ".join(f"https://x.example/{i}" for i in range(8))
+    assert len(kev_links(many)) == 5
+
+
+def test_kev_cwe_list():
+    assert kev_cwe_list("CWE-77,CWE-78") == ["CWE-77", "CWE-78"]
+    assert kev_cwe_list(None) == []
 
 
 @pytest.mark.parametrize("payload", [None, [], {}, {"vulnerabilities": "nope"}, {"vulnerabilities": []}])
@@ -122,6 +156,24 @@ def test_cli_sync_kev_failure_exits_nonzero(app, monkeypatch):
 
 
 # --- Lookups ----------------------------------------------------------------
+
+def test_init_db_rebuilds_an_old_kev_table_only(app, make_user):
+    make_user("alice")
+    # Recreate kev_entries the way the first version of the app made it (no notes/cwes).
+    with db.engine.begin() as connection:
+        connection.exec_driver_sql("DROP TABLE kev_entries")
+        connection.exec_driver_sql("CREATE TABLE kev_entries (cve_id VARCHAR(20) PRIMARY KEY)")
+    assert kev_table_is_outdated()
+
+    result = app.test_cli_runner().invoke(args=["init-db"])
+
+    assert "rebuilt" in result.output
+    assert not kev_table_is_outdated()
+    assert db.session.query(User).count() == 1  # user data untouched
+
+    again = app.test_cli_runner().invoke(args=["init-db"])
+    assert "rebuilt" not in again.output
+
 
 def test_lookup_hit_miss_and_case(synced):
     assert lookup_kev("CVE-2024-3400").product == "PAN-OS"

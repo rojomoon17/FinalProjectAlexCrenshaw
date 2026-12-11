@@ -146,6 +146,8 @@ class KevEntry(db.Model):
     short_description = db.Column(db.Text)
     required_action = db.Column(db.Text)
     known_ransomware_use = db.Column(db.String(20))  # CISA uses "Known" or "Unknown"
+    notes = db.Column(db.Text)  # CISA's references: vendor advisory and patch links
+    cwes = db.Column(db.String(200))  # weakness types, comma-separated, e.g. "CWE-77,CWE-78"
 
     def __repr__(self):
         return f"<KevEntry {self.cve_id}>"

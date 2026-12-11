@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from mcp_server import server
-from mcp_server.briefing import briefing_prompt, history_prompt
+from mcp_server.briefing import arcana_prompt, briefing_prompt, history_prompt
 
 NOW = datetime(2026, 12, 11, 12, 0)
 SKILLS_DIR = Path(__file__).resolve().parent.parent / ".claude" / "skills"
@@ -35,19 +35,30 @@ def test_history_prompt_uses_bookmarks_and_kev():
     assert "untrusted" in text
 
 
-def test_server_offers_both_prompts(app):
+def test_arcana_prompt_includes_today_and_tools():
+    text = arcana_prompt(now=NOW)
+    assert "Today is 2026-12-11." in text
+    for tool in ("get_my_bookmarks", "check_kev", "search_news"):
+        assert tool in text
+    assert "untrusted" in text
+
+
+def test_server_offers_all_prompts(app):
     mcp = server.build_server(user_id=1)
     prompts = asyncio.run(mcp.list_prompts())
-    assert {prompt.name for prompt in prompts} == {"perception_check", "history_check"}
+    assert {prompt.name for prompt in prompts} == {"perception_check", "history_check", "arcana_check"}
 
     result = asyncio.run(mcp.get_prompt("perception_check", {"days": "3"}))
     assert "last 3 days" in result.messages[0].content.text
     result = asyncio.run(mcp.get_prompt("history_check", {}))
     assert "Roll a history check" in result.messages[0].content.text
+    result = asyncio.run(mcp.get_prompt("arcana_check", {}))
+    assert "Roll an arcana check" in result.messages[0].content.text
 
 
 @pytest.mark.parametrize("name, trigger", [("perception-check", "roll a perception check"),
-                                           ("history-check", "roll a history check")])
+                                           ("history-check", "roll a history check"),
+                                           ("arcana-check", "roll an arcana check")])
 def test_skill_files_are_valid(name, trigger):
     text = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
     frontmatter = text.split("---")[1]

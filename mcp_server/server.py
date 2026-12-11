@@ -38,7 +38,12 @@ from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.services.mcp_tokens import find_user_by_token  # noqa: E402
 from mcp_server import tools  # noqa: E402
-from mcp_server.briefing import DEFAULT_DAYS, briefing_prompt, history_prompt  # noqa: E402
+from mcp_server.briefing import (  # noqa: E402
+    DEFAULT_DAYS,
+    arcana_prompt,
+    briefing_prompt,
+    history_prompt,
+)
 from mcp_server.guard import install_write_guard  # noqa: E402
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
@@ -89,7 +94,7 @@ def _call(function, *args):
 
 def build_server(user_id):
     """Create the FastMCP server with its six tools (all bound to `user_id`) and
-    its two prompts."""
+    its three prompts."""
     mcp = FastMCP("perception-check", instructions=INSTRUCTIONS)
 
     @mcp.tool()
@@ -147,6 +152,12 @@ def build_server(user_id):
         """Roll a history check: summarize your bookmarked articles and recommend
         which to read first."""
         return history_prompt()
+
+    @mcp.prompt()
+    def arcana_check() -> str:
+        """Roll an arcana check: which CVEs in your bookmarks are in CISA KEV, what's
+        known and planned about them, and what to research next."""
+        return arcana_prompt()
 
     return mcp
 

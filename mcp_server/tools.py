@@ -20,7 +20,7 @@ from datetime import datetime, timedelta
 from app.extensions import db
 from app.models import Article, User, utcnow
 from app.services.bookmarks import BookmarkError, bookmarks_of, save_bookmark as save_bookmark_service
-from app.services.kev import kev_matches, lookup_kev
+from app.services.kev import kev_cwe_list, kev_links, kev_matches, lookup_kev
 from app.services.queries import exploited_cves_for, feed_query, get_visible_article, own_topics_of
 
 SNIPPET_LENGTH = 200
@@ -145,6 +145,8 @@ def _kev_fields(entry):
         "known_ransomware_use": entry.known_ransomware_use,
         "required_action": clean_text(entry.required_action, 300),
         "short_description": clean_text(entry.short_description, 300),
+        "cwes": kev_cwe_list(entry.cwes),
+        "reference_links": kev_links(entry.notes),
     }
 
 

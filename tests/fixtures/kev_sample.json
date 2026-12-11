@@ -40,8 +40,8 @@
       "requiredAction": "Apply mitigations per vendor instructions.",
       "dueDate": "2023-10-20",
       "knownRansomwareCampaignUse": "Unknown",
-      "notes": "",
-      "cwes": ["CWE-269"]
+      "notes": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z ; https://nvd.nist.gov/vuln/detail/CVE-2023-20198",
+      "cwes": ["CWE-269", "not-a-cwe"]
     },
     {
       "cveID": "not-a-cve",

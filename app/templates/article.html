@@ -59,6 +59,15 @@
                 <dt>Used in ransomware</dt><dd>{{ entry.known_ransomware_use or "Unknown" }}</dd>
                 <dt>Required action</dt><dd>{{ entry.required_action }}</dd>
                 <dt>Description</dt><dd>{{ entry.short_description }}</dd>
+                {% if entry.cwes %}
+                  <dt>Weakness type</dt>
+                  <dd class="mono">{% for cwe in kev_cwe_list(entry.cwes) %}<a href="https://cwe.mitre.org/data/definitions/{{ cwe[4:] }}.html" target="_blank" rel="noopener noreferrer">{{ cwe }}</a>{{ ", " if not loop.last }}{% endfor %}</dd>
+                {% endif %}
+                {% set links = kev_links(entry.notes) %}
+                {% if links %}
+                  <dt>References</dt>
+                  <dd class="kev-links">{% for link in links %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ link|truncate(70) }}</a>{% endfor %}</dd>
+                {% endif %}
               </dl>
             {% else %}
               <p class="muted small">CISA hasn't listed this CVE as known to be exploited (as of the last catalog sync).</p>

@@ -20,6 +20,11 @@ from app.models import KevEntry, SyncLog, utcnow
 
 # The whole ID must be a CVE ID (unlike extract_cves, which searches inside text).
 _CVE_ID = re.compile(r"^CVE-[0-9]{4}-[0-9]{4,7}$")
+_CWE_ID = re.compile(r"^CWE-[0-9]{1,5}$")
+_LINK = re.compile(r"https?://[^\s;]+")
+
+# Columns added after the first version. An older database is missing them.
+NEW_KEV_COLUMNS = {"notes", "cwes"}
 
 
 class KevSyncError(Exception):
@@ -38,6 +43,40 @@ def _text(item, key, max_length):
     """Read a string field and cut it to the column's size."""
     value = item.get(key)
     return str(value)[:max_length] if value is not None else None
+
+
+def _cwes(item):
+    """CISA lists weakness types like ["CWE-77"]. Keep valid IDs, comma-separated."""
+    values = item.get("cwes")
+    if not isinstance(values, list):
+        return None
+    valid = [str(value).strip().upper() for value in values if _CWE_ID.match(str(value).strip().upper())]
+    return ",".join(valid)[:200] or None
+
+
+def kev_links(notes):
+    """The web links in an entry's notes (CISA separates them with " ; ").
+    Only http(s) links are returned, at most 5, so nothing else can become a link."""
+    return _LINK.findall(notes or "")[:5]
+
+
+def kev_cwe_list(cwes):
+    """The stored comma-separated CWE IDs as a list."""
+    return [cwe for cwe in (cwes or "").split(",") if cwe]
+
+
+def kev_table_is_outdated():
+    """True if kev_entries exists but was created before the notes/cwes columns.
+
+    db.create_all() never changes an existing table, so `flask init-db` uses this
+    to rebuild just this table. It only holds downloaded catalog data, which the
+    next `flask sync-kev` puts back; no user data lives in it.
+    """
+    inspector = db.inspect(db.engine)
+    if not inspector.has_table(KevEntry.__tablename__):
+        return False
+    columns = {column["name"] for column in inspector.get_columns(KevEntry.__tablename__)}
+    return not NEW_KEV_COLUMNS <= columns
 
 
 def parse_kev(data):
@@ -66,6 +105,8 @@ def parse_kev(data):
             short_description=_text(item, "shortDescription", 5000),
             required_action=_text(item, "requiredAction", 5000),
             known_ransomware_use=_text(item, "knownRansomwareCampaignUse", 20),
+            notes=_text(item, "notes", 5000),
+            cwes=_cwes(item),
         )
 
     if not entries:

@@ -32,6 +32,14 @@ def utc_timestamp(value):
     return value.strftime("%Y-%m-%d %H:%M UTC") if value else ""
 
 
+def register_kev_helpers(app):
+    """Let templates call kev_links() and kev_cwe_list() for KEV entries."""
+    from app.services.kev import kev_cwe_list, kev_links
+
+    app.jinja_env.globals.update(kev_links=kev_links, kev_cwe_list=kev_cwe_list)
+
+
 def register_filters(app):
     app.add_template_filter(time_ago, "time_ago")
     app.add_template_filter(utc_timestamp, "utc")
+    register_kev_helpers(app)

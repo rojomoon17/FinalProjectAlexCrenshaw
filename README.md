@@ -51,6 +51,8 @@ INF 601 – Advanced Programming in Python · Final Project · Alex Crenshaw
   feed into a briefing explaining the actively exploited vulnerabilities.
 - **"Roll a history check"**: a second skill and prompt that summarize your bookmarks and
   recommend which to read first.
+- **"Roll an arcana check"**: a third skill and prompt that dig into the CVEs in your bookmarks:
+  which are in KEV, what's known and planned about them, and what to research next.
 
 ## How it works
 
@@ -94,6 +96,10 @@ python -c "import secrets; print(secrets.token_hex(32))"   # paste as SECRET_KEY
 .venv\Scripts\python -m flask sync-kev     # download the KEV catalog (~1,800 entries)
 .venv\Scripts\python -m flask run          # http://127.0.0.1:5000
 ```
+
+**Upgrading an older copy:** run `flask init-db` and then `flask sync-kev` once. The KEV table
+gained two columns (`notes`, `cwes`). `init-db` notices an old KEV table and rebuilds just that
+table; it only holds downloaded catalog data, so your accounts, topics and bookmarks aren't touched.
 
 Then register, follow some topics on the **Topics** page, and either wait for the scheduled
 fetch (within an hour) or fetch right away:
@@ -212,7 +218,7 @@ SQLAlchemy models and queries, so the agent sees exactly what you see in your fe
 | `get_my_feed` | `since` (YYYY-MM-DD, default 7 days ago, max 30 days back), `limit` (1–50) | Your articles: id, title, source, date, url, your topics, CVE IDs, `actively_exploited`, `exploited_cve_ids`, snippet (≤200 chars) |
 | `search_news` | `topic` (2–40 chars), `limit` | Searches **your cached feed** (never the live API): one of your topics by name, or text in titles and descriptions |
 | `get_article_cves` | `article_id` | Each CVE ID in that article with KEV details, or "Article not found" if it isn't in your feed |
-| `check_kev` | `cve_id` | Whether that CVE is in the KEV catalog, plus its details |
+| `check_kev` | `cve_id` | Whether that CVE is in the KEV catalog, plus its details: vendor, product, dates, ransomware use, required action, weakness types (`cwes`) and `reference_links` (CISA's links to vendor advisories and patches) |
 | `get_my_bookmarks` | `limit` (1–50, default 50) | Your bookmarks, newest first: bookmark id, date bookmarked, your note, plus the same article fields as `get_my_feed`. Includes bookmarks on articles from topics you've since unfollowed, like the web page |
 | `save_bookmark` | `article_id`, `note` (≤500 chars) | Creates or updates your bookmark. **The only tool that writes anything.** |
 
@@ -265,14 +271,15 @@ Then, in Claude Code:
 Claude Code calls `get_my_feed`, then `get_article_cves` or `check_kev` for flagged articles, and
 summarizes. Ask it to bookmark an article to see `save_bookmark`.
 
-### "Roll a perception check" and "Roll a history check"
+### Perception, history and arcana checks
 
-The repo ships two standard requests, each in two forms (a Claude Code skill and an MCP prompt):
+The repo ships three standard requests, each in two forms (a Claude Code skill and an MCP prompt):
 
 | Say | Skill | MCP prompt | What you get |
 |---|---|---|---|
 | *"Roll a perception check"* | `perception-check` | `perception_check` (optional `days`, 1–30, default 7) | A briefing on your feed that explains each actively exploited vulnerability |
 | *"Roll a history check"* | `history-check` | `history_check` | A summary of your bookmarks and a recommended reading order |
+| *"Roll an arcana check"* | `arcana-check` | `arcana_check` | The CVEs in your bookmarks: which are in KEV, what's known and planned, what to research next |
 
 **Perception check.** A standard briefing format: a count of actively
 exploited vulnerabilities, then one entry per CVE explaining what it is, ransomware use, CISA's fix
@@ -286,16 +293,24 @@ first), then bookmarks whose note shows you meant to act, then others citing CVE
 It lists the top 3 to read first with reasons, one line for each of the others, and any patterns
 or stale bookmarks. It says that its summaries only use titles and snippets, not full articles.
 
+**Arcana check.** Collects every CVE ID in your bookmarks and looks each up with `check_kev`.
+For each one in KEV it reports what's **known** (the flaw in plain English, weakness type,
+ransomware use, date added) and what's **planned** (CISA's required action and fix deadline,
+marked past due or days left), your bookmarks and notes that mention it, and related stories from
+your feed via `search_news`. It then lists the bookmarked CVEs that aren't in KEV ("not listed",
+not "safe") and ends with **research next**: the NVD page, CISA's reference links, the CWE page,
+and open questions. It suggests research but doesn't search the web unless you ask.
+
 **Using them.**
 - **Skills** (`.claude/skills/<name>/SKILL.md`) work automatically inside this project folder.
   To use them from any folder, copy them to your personal skills:
   ```powershell
-  Copy-Item -Recurse .claude\skills\perception-check, .claude\skills\history-check $HOME\.claude\skills\
+  Copy-Item -Recurse .claude\skills\perception-check, .claude\skills\history-check, .claude\skills\arcana-check $HOME\.claude\skills\
   ```
   Each skill pre-approves only the read tools it needs, so Claude still asks before bookmarking.
 - **MCP prompts** (`mcp_server/briefing.py`) work in any MCP app that supports prompts. In Claude
-  Code they appear as `/mcp__perception-check__perception_check` and
-  `/mcp__perception-check__history_check`.
+  Code they appear as `/mcp__perception-check__perception_check`,
+  `/mcp__perception-check__history_check` and `/mcp__perception-check__arcana_check`.
 
 If you change a format, change both the skill and the prompt.
 
@@ -311,14 +326,14 @@ If you change a format, change both the skill and the prompt.
 .venv\Scripts\python -m pytest
 ```
 
-236 tests run in under a minute, with no network access (API responses come from fixture files
+244 tests run in under a minute, with no network access (API responses come from fixture files
 in `tests/fixtures/`).
 
 | File | Covers |
 |---|---|
 | `test_auth.py` | Registration validation and hashing, login errors, safe redirects, POST-only logout, CSRF |
 | `test_cves.py` | CVE extraction: formats, dashes, duplicates, sorting, invalid IDs, the no-ID limitation |
-| `test_kev.py` | KEV parsing, sync, failed syncs keeping the old copy, lookups, CLI |
+| `test_kev.py` | KEV parsing (including CWEs and web-only reference links), sync, failed syncs keeping the old copy, lookups, CLI, rebuilding an old KEV table without touching user data |
 | `test_fetchers.py` | NewsAPI and GNews conversion, errors never leaking keys, both providers giving identical results |
 | `test_ingest.py` | Fetch job: dedupe, CVE linking, skip interval, 24-hour-delay overlap, failure isolation |
 | `test_scheduler.py` | Scheduler starts once, only on web requests, and jobs survive errors |
@@ -326,7 +341,7 @@ in `tests/fixtures/`).
 | `test_suggestions.py` | Topic suggestions and starter buttons, never showing other users' topics |
 | `test_filters.py` | The relative-time and UTC template filters |
 | `test_authorization.py` | Every route requires login, and a cross-user matrix that must all return 404 |
-| `test_briefing.py` | The perception-check and history-check prompts (period, day limits, registered on the server) and both skill files |
+| `test_briefing.py` | The perception, history and arcana prompts (period, day limits, today's date, registered on the server) and all three skill files |
 | `test_mcp_tokens.py`, `test_mcp_tools.py`, `test_mcp_server.py` | Token handling, tool scoping, read-only behaviour, write guard, untrusted-text cleaning |
 
 The MCP server was also tested end to end: it was started as a real stdio process and driven by
@@ -355,8 +370,9 @@ This section separates what the AI did from what I did.
 - **Later features.** Built the topic suggestions (type-ahead list and starter buttons) and the
   dark interface redesign, then checked every page by rendering it with sample data and taking
   headless-browser screenshots.
-- **Perception-check and history-check.** Wrote both Claude Code skills, the matching MCP prompts,
-  the `get_my_bookmarks` tool the history check needs, and their tests.
+- **Perception, history and arcana checks.** Wrote the three Claude Code skills, the matching MCP
+  prompts, the `get_my_bookmarks` tool, storing KEV's reference links and weakness types (with the
+  `init-db` upgrade of the KEV table and their display on the article page), and their tests.
 - **Diagnosis.** Confirmed that the SSL errors also affected the app's own API calls, explained how
   Avast's HTTPS scanning causes them, and recommended exceptions rather than disabling certificate
   verification.
@@ -375,6 +391,9 @@ This section separates what the AI did from what I did.
 - Came up with the "Roll a perception check" briefing idea and asked for it as both a personal
   skill and one that ships with the repo.
 - Came up with "Roll a history check" to summarize my bookmarks and recommend what to read first.
+- Came up with "Roll an arcana check" for the KEV details and research leads on my bookmarked
+  exploits, and decided to store KEV's reference links and weakness types for it, and that it
+  should suggest research rather than search the web on its own.
 - Signed up for the NewsAPI and GNews keys and set up `.env`.
 - Identified Avast antivirus as the likely cause of the SSL and download errors on my machine.
   > **TODO (Alex):** say what you changed in Avast to fix it.

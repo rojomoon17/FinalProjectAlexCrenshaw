@@ -180,6 +180,18 @@ def test_save_bookmark_rejects_other_users_article_and_long_note(alice, bob):
     assert db.session.query(Bookmark).count() == 0
 
 
+def test_check_kev_includes_weakness_and_reference_links(alice):
+    entry = add_kev("CVE-2024-3400")
+    entry.cwes = "CWE-77"
+    entry.notes = "https://vendor.example/advisory ; javascript:alert(1)"
+    db.session.commit()
+
+    result = tools.check_kev("CVE-2024-3400")
+
+    assert result["cwes"] == ["CWE-77"]
+    assert result["reference_links"] == ["https://vendor.example/advisory"]
+
+
 # --- get_my_bookmarks -------------------------------------------------------------
 
 def test_bookmarks_returns_only_this_users_with_notes(alice, bob):
