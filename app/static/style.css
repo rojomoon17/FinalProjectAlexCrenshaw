@@ -153,6 +153,13 @@ a { color: var(--accent); }
 }
 .chip-danger { background: #fbe4e2; color: var(--danger); font-weight: 600; }
 
+.cve { margin-bottom: 1rem; }
+.cve h3 { margin: 0 0 0.5rem; display: flex; gap: 0.75rem; align-items: center; }
+.cve h3 .badge { margin: 0; }
+.kev-details { display: grid; grid-template-columns: 11rem 1fr; gap: 0.3rem 1rem; margin: 0; }
+.kev-details dt { font-weight: 600; color: var(--muted); }
+.kev-details dd { margin: 0; }
+
 .pagination { display: flex; gap: 1rem; justify-content: center; margin: 1.5rem 0; }
 
 .site-footer {

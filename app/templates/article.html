@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}{{ article.title|truncate(60) }} · Perception Check{% endblock %}
+
+{% block content %}
+  <p><a href="{{ url_for('feed.index') }}">&larr; Back to feed</a></p>
+
+  {# All article text is third-party content: Jinja escapes it; never use |safe. #}
+  <article class="card article {% if kev %}article-exploited{% endif %}">
+    {% if kev %}
+      <span class="badge badge-danger">Actively exploited</span>
+    {% endif %}
+    <h1 class="article-title">{{ article.title }}</h1>
+    <p class="muted small">
+      {{ article.source_name or "Unknown source" }}
+      {% if article.published_at %}· {{ article.published_at.strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}
+      · via {{ article.provider }}
+      {% for topic in topics %}<span class="chip">{{ topic.name }}</span>{% endfor %}
+    </p>
+    {% if article.description %}<p>{{ article.description }}</p>{% endif %}
+    {% if article.snippet %}
+      <p class="muted small">Excerpt from the news API: “{{ article.snippet }}”</p>
+    {% endif %}
+    <p><a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read the full article &nearr;</a></p>
+  </article>
+
+  <h2>Vulnerabilities mentioned</h2>
+  {% if not cve_ids %}
+    <p class="muted">No CVE IDs were found in this article's title, description or excerpt.
+       That doesn't mean it isn't about an exploited vulnerability: many stories describe a flaw
+       without its CVE ID, and the news API only provides a short excerpt.</p>
+  {% else %}
+    {% for cve_id in cve_ids %}
+      {% set entry = kev.get(cve_id) %}
+      <section class="card cve {% if entry %}article-exploited{% endif %}">
+        <h3>
+          <a href="https://nvd.nist.gov/vuln/detail/{{ cve_id }}" target="_blank" rel="noopener noreferrer">{{ cve_id }}</a>
+          {% if entry %}<span class="badge badge-danger">In CISA KEV</span>{% else %}<span class="chip">Not in KEV catalog</span>{% endif %}
+        </h3>
+        {% if entry %}
+          <dl class="kev-details">
+            <dt>Vulnerability</dt><dd>{{ entry.vulnerability_name }}</dd>
+            <dt>Vendor / product</dt><dd>{{ entry.vendor_project }} / {{ entry.product }}</dd>
+            <dt>Added to KEV</dt><dd>{{ entry.date_added or "unknown" }}</dd>
+            <dt>Federal fix deadline</dt><dd>{{ entry.due_date or "unknown" }}</dd>
+            <dt>Used in ransomware</dt><dd>{{ entry.known_ransomware_use or "Unknown" }}</dd>
+            <dt>Required action</dt><dd>{{ entry.required_action }}</dd>
+            <dt>Description</dt><dd>{{ entry.short_description }}</dd>
+          </dl>
+        {% else %}
+          <p class="muted small">CISA hasn't listed this CVE as known to be exploited (as of the last catalog sync).</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  {% endif %}
+{% endblock %}
