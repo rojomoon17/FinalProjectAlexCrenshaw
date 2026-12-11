@@ -10,13 +10,13 @@ so pages never wait on CISA and the app still works if CISA is unreachable.
 """
 
 import re
-from datetime import date
+from datetime import date, timedelta
 
 import requests
 from flask import current_app
 
 from app.extensions import db
-from app.models import KevEntry, SyncLog
+from app.models import KevEntry, SyncLog, utcnow
 
 # The whole ID must be a CVE ID (unlike extract_cves, which searches inside text).
 _CVE_ID = re.compile(r"^CVE-[0-9]{4}-[0-9]{4,7}$")
@@ -109,6 +109,14 @@ def sync_kev(url=None):
         if isinstance(error, KevSyncError):
             raise
         raise KevSyncError(str(error)) from error
+
+
+def kev_is_stale(max_age_hours=24):
+    """True if there has been no successful KEV sync in the last `max_age_hours`."""
+    last_ok = db.session.scalar(
+        db.select(SyncLog.ran_at).filter_by(job="kev", ok=True).order_by(SyncLog.ran_at.desc())
+    )
+    return last_ok is None or utcnow() - last_ok > timedelta(hours=max_age_hours)
 
 
 def lookup_kev(cve_id):

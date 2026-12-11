@@ -38,4 +38,8 @@ def create_app(config_class=Config):
 
     register_cli(app)
 
+    from app.scheduler import init_scheduler
+
+    init_scheduler(app)
+
     return app
