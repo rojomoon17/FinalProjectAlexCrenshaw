@@ -40,6 +40,7 @@ def test_arcana_prompt_includes_today_and_tools():
     assert "Today is 2026-12-11." in text
     for tool in ("get_my_bookmarks", "check_kev", "search_news"):
         assert tool in text
+    assert "Roll an investigation check on <CVE ID" in text
     assert "untrusted" in text
 
 

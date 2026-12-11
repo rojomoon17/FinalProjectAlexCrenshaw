@@ -304,7 +304,9 @@ ransomware use, date added) and what's **planned** (CISA's required action and f
 marked past due or days left), your bookmarks and notes that mention it, and related stories from
 your feed via `search_news`. It then lists the bookmarked CVEs that aren't in KEV ("not listed",
 not "safe") and ends with **research next**: the NVD page, CISA's reference links, the CWE page,
-and open questions. It suggests research but doesn't search the web unless you ask.
+and open questions, plus up to 3 suggested investigation checks (ready-to-use lines such as
+*"Roll an investigation check on CVE-2024-3400"*) for the CVEs most worth a deeper look, with a
+reason for each. It suggests research but doesn't search the web unless you ask.
 
 **Investigation check.** Give it a CVE ID, an exploit nickname or a product. For a nickname it
 first searches your feed and works out which CVE the matching articles are about (or says it
@@ -412,6 +414,7 @@ This section separates what the AI did from what I did.
 - Came up with "Roll an arcana check" for the KEV details and research leads on my bookmarked
   exploits, and decided to store KEV's reference links and weakness types for it, and that it
   should suggest research rather than search the web on its own.
+- Asked for the arcana check to recommend investigation checks in its research suggestions.
 - Came up with "Roll an investigation check" after following up an arcana check by asking what an
   exploit was affecting and who needed to worry about it, and specified what it should cover:
   every article with the CVE, likely related articles without one, and who needs to act and why.

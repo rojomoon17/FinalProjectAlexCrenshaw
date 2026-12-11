@@ -48,7 +48,16 @@ For each KEV CVE, 1 to 3 concrete leads: the NVD page
 (https://nvd.nist.gov/vuln/detail/<CVE ID>), the `reference_links` from KEV (vendor
 advisories and patches), the CWE page, and open questions worth answering (is there a
 patch for my version, is ransomware use "Unknown" rather than ruled out, are there
-detection steps). End by offering to research one of them.
+detection steps).
+
+**Suggested investigation checks.** Recommend up to 3 CVEs worth a deeper look, most
+important first, each as a ready-to-use line with a one-sentence reason:
+`Roll an investigation check on <CVE ID or the exploit's nickname from the articles>`
+Good reasons: the fix deadline is past or close, known ransomware use, several
+bookmarks or feed stories mention it, related coverage without the CVE ID probably
+exists, or the articles don't say who is affected. Skip this if nothing stands out.
+
+End by offering to run one of the suggested investigation checks or research a lead.
 ```
 
 ## Rules
