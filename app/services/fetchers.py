@@ -9,6 +9,8 @@ FetchedArticle objects. The rest of the app only uses that interface, so it neve
 needs to know which provider the articles came from.
 """
 
+import html
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -18,6 +20,8 @@ import requests
 
 # Added to every topic so searches return security stories, not e.g. Microsoft earnings.
 SECURITY_TERMS = "(vulnerability OR exploit OR ransomware OR breach OR CVE)"
+
+_HTML_TAG = re.compile(r"<[^>]*>")
 
 
 class FetchError(Exception):
@@ -70,6 +74,23 @@ def clean(value, max_length):
     return (value or "").strip()[:max_length]
 
 
+def strip_html(value):
+    """Turn the HTML fragments some sources send (e.g. Google News descriptions like
+    "<ol><li>Story one</li>...") into plain text: remove the tags, decode entities
+    such as &amp; and &nbsp;, and squeeze the whitespace.
+
+    This is only for readability. Safety doesn't depend on it: templates escape all
+    article text anyway, so even text that still contains "<" can't run as HTML.
+    """
+    text = _HTML_TAG.sub(" ", value or "")
+    return " ".join(html.unescape(text).split())
+
+
+def clean_text(value, max_length):
+    """Plain text from a provider's text field, cut to the column's size."""
+    return strip_html(value)[:max_length]
+
+
 def convert_articles(items):
     """Turn a provider's list of article JSON objects into FetchedArticles.
 
@@ -82,7 +103,7 @@ def convert_articles(items):
         if not isinstance(item, dict):
             continue
         url = clean(item.get("url"), 1000)
-        title = clean(item.get("title"), 500)
+        title = clean_text(item.get("title"), 500)
         # NewsAPI keeps taken-down articles in results with the title "[Removed]".
         if not title or title == "[Removed]" or not is_web_url(url):
             continue
@@ -90,10 +111,10 @@ def convert_articles(items):
             FetchedArticle(
                 url=url,
                 title=title,
-                source_name=clean((item.get("source") or {}).get("name"), 200),
+                source_name=clean_text((item.get("source") or {}).get("name"), 200),
                 published_at=parse_timestamp(item.get("publishedAt")),
-                description=clean(item.get("description"), 2000),
-                content=clean(item.get("content"), 2000),
+                description=clean_text(item.get("description"), 2000),
+                content=clean_text(item.get("content"), 2000),
             )
         )
     return articles

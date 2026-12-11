@@ -40,6 +40,29 @@ def register_cli(app):
             raise click.ClickException(f"KEV sync failed, previous copy kept. {error}")
         click.echo(f"KEV catalog synced: {count} entries.")
 
+    @app.cli.command("clean-article-text")
+    def clean_article_text_command():
+        """Remove HTML tags from articles stored before fetches started doing it."""
+        from app.models import Article
+        from app.services.fetchers import strip_html
+
+        def plain(value, max_length):
+            return strip_html(value)[:max_length] if value else value  # leave None/"" alone
+
+        changed = 0
+        for article in db.session.scalars(db.select(Article)):
+            cleaned = {
+                "title": plain(article.title, 500),
+                "description": plain(article.description, 2000),
+                "snippet": plain(article.snippet, 500),
+            }
+            if any(getattr(article, field) != value for field, value in cleaned.items()):
+                for field, value in cleaned.items():
+                    setattr(article, field, value)
+                changed += 1
+        db.session.commit()
+        click.echo(f"Cleaned {changed} article(s).")
+
     @app.cli.command("fetch-news")
     @click.option("--force", is_flag=True, help="Fetch even topics fetched recently.")
     def fetch_news_command(force):

@@ -154,3 +154,17 @@ def test_cli_fetch_news(app, follow, monkeypatch):
 
     assert result.exit_code == 0
     assert "1 new article(s)" in result.output
+
+
+def test_cli_clean_article_text(app):
+    messy = Article(url="https://x/1", title="<b>Hi</b>", description="<li>One</li>",
+                    snippet="a&amp;b", provider="test")
+    tidy = Article(url="https://x/2", title="Fine", description=None, snippet=None, provider="test")
+    db.session.add_all([messy, tidy])
+    db.session.commit()
+
+    result = app.test_cli_runner().invoke(args=["clean-article-text"])
+
+    assert "Cleaned 1 article(s)." in result.output
+    assert (messy.title, messy.description, messy.snippet) == ("Hi", "One", "a&b")
+    assert tidy.description is None and tidy.snippet is None

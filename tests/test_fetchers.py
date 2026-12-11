@@ -21,6 +21,7 @@ from app.services.fetchers import (
     get_fetcher,
     is_web_url,
     parse_timestamp,
+    strip_html,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -243,3 +244,27 @@ def test_get_fetcher_follows_config(provider, expected_class):
 def test_get_fetcher_rejects_unknown_provider():
     with pytest.raises(ValueError, match="Unknown NEWS_PROVIDER"):
         get_fetcher({"NEWS_PROVIDER": "bing"})
+
+
+# --- HTML in article text ------------------------------------------------------
+
+@pytest.mark.parametrize("raw, plain", [
+    ("<ol><li>F5 BIG-IP attacked</li><li>Cisco gateway</li></ol>", "F5 BIG-IP attacked Cisco gateway"),
+    ("Tom &amp; Jerry&nbsp;patch <b>now</b>", "Tom & Jerry patch now"),
+    ("  plain   text\n ", "plain text"),
+    ("", ""),
+    (None, ""),
+])
+def test_strip_html(raw, plain):
+    assert strip_html(raw) == plain
+
+
+def test_convert_articles_strips_html_from_text_fields():
+    item = {"title": "<b>Bold</b> title", "url": "https://x/1", "source": {"name": "A &amp; B"},
+            "description": "<ol><li>One</li></ol>", "content": "<p>Body</p>"}
+
+    article = fetchers.convert_articles([item])[0]
+
+    assert (article.title, article.source_name, article.description, article.content) == (
+        "Bold title", "A & B", "One", "Body")
+    assert article.url == "https://x/1"
