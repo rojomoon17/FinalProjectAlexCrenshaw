@@ -18,3 +18,15 @@ def register_cli(app):
 
         db.create_all()
         click.echo("Database tables created (existing ones were left alone).")
+
+    @app.cli.command("sync-kev")
+    def sync_kev_command():
+        """Download CISA's Known Exploited Vulnerabilities catalog into the database."""
+        from app.services.kev import KevSyncError, sync_kev
+
+        try:
+            count = sync_kev()
+        except KevSyncError as error:
+            # ClickException prints the message and exits with status 1.
+            raise click.ClickException(f"KEV sync failed, previous copy kept. {error}")
+        click.echo(f"KEV catalog synced: {count} entries.")
