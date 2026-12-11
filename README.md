@@ -7,7 +7,7 @@ brief you on your feed.
 
 INF 601 – Advanced Programming in Python · Final Project · Alex Crenshaw
 
-> **TODO (Alex):** add a screenshot of the feed here, e.g. `docs/screenshots/feed.png`.
+![The Perception Check feed: summary counts, filters and followed topics in the sidebar, and articles flagged "Actively exploited"](docs/screenshots/feed.png)
 
 ---
 
@@ -104,6 +104,8 @@ python -c "import secrets; print(secrets.token_hex(32))"   # paste as SECRET_KEY
 **Upgrading an older copy:** run `flask init-db` and then `flask sync-kev` once. The KEV table
 gained two columns (`notes`, `cwes`). `init-db` notices an old KEV table and rebuilds just that
 table; it only holds downloaded catalog data, so your accounts, topics and bookmarks aren't touched.
+Articles fetched before HTML cleaning was added may show tags such as `<ol><li>` in their
+descriptions; `flask clean-article-text` removes them (safe to run more than once).
 
 Then register, follow some topics on the **Topics** page, and either wait for the scheduled
 fetch (within an hour) or fetch right away:
@@ -115,6 +117,7 @@ fetch (within an hour) or fetch right away:
 
 > **Antivirus note:** on the development machine, antivirus HTTPS scanning (Avast Web Shield) caused
 > SSL certificate errors and corrupted downloads, in pip and in the app's own `requests` calls.
+> Disabling Web Shield fixed it there.
 > If you see `SSLCertVerificationError`, add exceptions for `newsapi.org`, `gnews.io`,
 > `www.cisa.gov`, `pypi.org` and `files.pythonhosted.org`, or adjust HTTPS scanning, instead of
 > disabling certificate checks. Certificate verification is never turned off in this project.
@@ -149,10 +152,14 @@ missing late-arriving articles, each fetch starts 2 days before the previous one
 duplicates by URL.
 
 **GNews (fallback provider).** A real, working second implementation, chosen with
-`NEWS_PROVIDER=gnews`. On the free plan each request returns at most 10 articles with a short
-excerpt.
-> **TODO (Alex):** quote GNews's free-plan terms (request limit and permitted use) from
-> https://gnews.io/pricing.
+`NEWS_PROVIDER=gnews`. GNews's [pricing page](https://gnews.io/pricing) lists the Free plan as
+"100 requests per day", "Up to 10 articles per request", "12-hour delay", "Last 30 days of
+historical data" and "Content cut to 250 characters". On permitted use, the pricing FAQ says:
+"The Free plan is for personal, academic, evaluation, and other non-commercial projects", and its
+[Terms of Service](https://gnews.io/terms) (section 3.1) limit the free license to "personal,
+academic, evaluation, and other non-commercial use". A commercial or production product would need
+a paid plan. Attribution is "appreciated but not required" (Terms, section 3.3). The app's 2-day
+fetch overlap also covers the 12-hour delay. (Terms as read on 11 Dec 2026.)
 
 **CISA KEV catalog.** Public data from
 https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json,
@@ -341,19 +348,13 @@ such, and it offers web research at the end rather than doing it automatically.
 
 If you change a format, change both the skill and the prompt.
 
-### Live demo
-
-> **TODO (Alex):** paste the transcript or screenshots from your real demo run here: the prompt,
-> the tool calls Claude Code made, and its answer. Also record which tools it used and anything
-> surprising.
-
 ## Testing
 
 ```powershell
 .venv\Scripts\python -m pytest
 ```
 
-249 tests run in under a minute, with no network access (API responses come from fixture files
+256 tests run in under a minute, with no network access (API responses come from fixture files
 in `tests/fixtures/`).
 
 | File | Covers |
@@ -429,12 +430,15 @@ This section separates what the AI did from what I did.
   exploit was affecting and who needed to worry about it, and specified what it should cover:
   every article with the CVE, likely related articles without one, and who needs to act and why.
 - Signed up for the NewsAPI and GNews keys and set up `.env`.
-- Identified Avast antivirus as the likely cause of the SSL and download errors on my machine.
-  > **TODO (Alex):** say what you changed in Avast to fix it.
-
-> **TODO (Alex):** add what you reviewed, changed or rewrote yourself. For example: code you edited
-> after reading it, design choices you questioned, the demo you ran, screenshots. Only list what you
-> actually did.
+- Identified Avast antivirus as the likely cause of the SSL and download errors on my machine, and
+  fixed them by disabling Avast's Web Shield.
+- Concepted the series of "Roll a … check" skills (perception, history, arcana and investigation)
+  to be added and shipped with the MCP server.
+- Tested the web app by hand: registering, following topics, browsing and filtering the feed, and
+  bookmarking articles.
+- Tested the MCP server and the skills in Claude Code with my own feed, including the follow-up
+  questions that led to the investigation check.
+- Took the feed screenshot in this README.
 
 ## Known limitations and future work
 
