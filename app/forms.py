@@ -41,6 +41,26 @@ class RegisterForm(FlaskForm):
             raise ValidationError("That username is taken.")
 
 
+def _clean_topic(value):
+    """Lowercase and collapse repeated spaces: "  Palo   Alto " -> "palo alto"."""
+    return " ".join(value.split()).lower() if value else value
+
+
+class TopicForm(FlaskForm):
+    # The allowed characters matter for security: topics are put inside quotes in
+    # the news API query (see build_query), so quotes and brackets are not allowed.
+    name = StringField(
+        "Topic or vendor",
+        filters=[_clean_topic],
+        validators=[
+            DataRequired(),
+            Length(min=2, max=40),
+            Regexp(r"^[a-z0-9 .+-]+$", message="Use letters, numbers, spaces and . + - only."),
+        ],
+    )
+    submit = SubmitField("Follow")
+
+
 class LoginForm(FlaskForm):
     username = StringField(
         "Username", filters=[_clean_username], validators=[DataRequired(), Length(max=30)]

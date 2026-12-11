@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_formhelpers.html" import render_field %}
+
+{% block title %}Topics · Perception Check{% endblock %}
+
+{% block content %}
+  <h1>Your topics</h1>
+  <p class="muted">Follow topics or vendors (for example <em>ransomware</em>, <em>microsoft</em>,
+     <em>cisco</em>). Your feed shows security news matching any of them.</p>
+
+  <form method="post" class="card form">
+    {{ form.hidden_tag() }}
+    {{ render_field(form.name, placeholder="e.g. palo alto", maxlength=40) }}
+    {{ form.submit(class="button") }}
+  </form>
+
+  <h2>Following {{ topics|length }} of {{ max_topics }}</h2>
+  {% if topics %}
+    <ul class="topic-list">
+      {% for topic in topics %}
+        <li class="card topic-row">
+          <div>
+            <strong>{{ topic.name }}</strong>
+            <span class="muted">
+              {% if topic.last_fetched_at %}
+                · news updated {{ topic.last_fetched_at.strftime("%Y-%m-%d %H:%M") }} UTC
+              {% else %}
+                · waiting for first fetch
+              {% endif %}
+            </span>
+          </div>
+          <form method="post" action="{{ url_for('topics.unfollow', topic_id=topic.id) }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-button">Unfollow</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>You aren't following anything yet.</p>
+  {% endif %}
+{% endblock %}

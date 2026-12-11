@@ -24,8 +24,11 @@ flags, bookmarks, and a FastMCP server.
 - Never call a news API on page load or from an MCP tool. Only run_fetch() (scheduler /
   `flask fetch-news`) does.
 - "Actively exploited" is computed by joining article_cves to kev_entries, never stored.
-- Scheduler starts only when SCHEDULER_ENABLED is true and not in the reloader's parent process;
-  tests disable it.
+- The scheduler (app/scheduler.py) starts on the first web request, never in create_app(), so CLI
+  commands and the MCP server don't start background jobs. Off when SCHEDULER_ENABLED is false
+  (tests).
+- Python 3.14 venv (`py -3.14 -m venv .venv`). Avast HTTPS scanning on Alex's machine has caused
+  SSL and corrupted-download errors: suspect it first, and never disable certificate verification.
 
 ## Security (non-negotiable)
 - Secrets only in environment variables (.env, git-ignored); keep .env.example updated.
