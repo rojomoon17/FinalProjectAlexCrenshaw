@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}MCP access · Perception Check{% endblock %}
+
+{% block content %}
+  <h1>MCP access</h1>
+  <p>The Perception Check MCP server lets an AI agent (such as Claude Code) read <strong>your</strong>
+     feed, look up CVEs, and save bookmarks for you. It can't see other users' data and it can't
+     change anything except your bookmarks.</p>
+
+  {% if new_token %}
+    <section class="card token-box">
+      <h2>Your new token</h2>
+      <p><strong>Copy it now: it won't be shown again.</strong> Any previous token has stopped working.</p>
+      <pre class="token">{{ new_token }}</pre>
+      <p>Add this line to the project's <code>.env</code> file (which git ignores):</p>
+      <pre>PC_MCP_TOKEN={{ new_token }}</pre>
+      <p class="muted small">Treat it like a password. Anyone with it can read your feed and bookmarks.</p>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    {% if current_user.mcp_token_hash %}
+      <p>You have an active MCP token.</p>
+    {% else %}
+      <p>You don't have an MCP token yet.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('account.create_mcp_token') }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="button">
+        {% if current_user.mcp_token_hash %}Replace token{% else %}Generate token{% endif %}
+      </button>
+    </form>
+    {% if current_user.mcp_token_hash %}
+      <form method="post" action="{{ url_for('account.revoke_mcp_token') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-button">Revoke token</button>
+      </form>
+    {% endif %}
+  </section>
+{% endblock %}

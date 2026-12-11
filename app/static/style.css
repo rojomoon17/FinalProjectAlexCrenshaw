@@ -170,6 +170,15 @@ a { color: var(--accent); }
 }
 .note-form .button { align-self: flex-start; }
 
+.token-box { border-color: var(--accent); margin-bottom: 1rem; }
+pre {
+  background: #eef1f6;
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.token { font-size: 1.05rem; user-select: all; }
+
 .pagination { display: flex; gap: 1rem; justify-content: center; margin: 1.5rem 0; }
 
 .site-footer {
