@@ -43,6 +43,7 @@ from mcp_server.briefing import (  # noqa: E402
     arcana_prompt,
     briefing_prompt,
     history_prompt,
+    investigation_prompt,
 )
 from mcp_server.guard import install_write_guard  # noqa: E402
 
@@ -94,7 +95,7 @@ def _call(function, *args):
 
 def build_server(user_id):
     """Create the FastMCP server with its six tools (all bound to `user_id`) and
-    its three prompts."""
+    its four prompts."""
     mcp = FastMCP("perception-check", instructions=INSTRUCTIONS)
 
     @mcp.tool()
@@ -112,7 +113,8 @@ def build_server(user_id):
     def search_news(topic: str, limit: int = 25) -> dict:
         """Search the user's cached feed (not the live web). If `topic` is one of the
         user's followed topics, returns that topic's articles; otherwise matches the
-        text in titles and descriptions. topic: 2-40 characters."""
+        text in titles and descriptions. A CVE ID (e.g. CVE-2024-3400) also matches
+        every article that cites it. topic: 2-40 characters."""
         return _call(tools.search_news, user_id, topic, limit)
 
     @mcp.tool()
@@ -158,6 +160,13 @@ def build_server(user_id):
         """Roll an arcana check: which CVEs in your bookmarks are in CISA KEV, what's
         known and planned about them, and what to research next."""
         return arcana_prompt()
+
+    @mcp.prompt()
+    def investigation_check(subject: str) -> str:
+        """Roll an investigation check on one vulnerability: a CVE ID, an exploit's
+        nickname or a vendor/product. Finds every related article in your feed and
+        explains who needs to act and why."""
+        return investigation_prompt(subject)
 
     return mcp
 

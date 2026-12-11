@@ -123,6 +123,16 @@ def test_search_title_and_description(client, alice):
     assert "Router flaw" in page and "Other" in page and "Unrelated" not in page
 
 
+def test_search_for_a_cve_id_finds_articles_citing_it(client, alice):
+    # The ID was found in the excerpt, so it isn't in the title or description.
+    add_article("https://x/1", "Router flaw", topics=["cisco"], cves=["CVE-2023-20198"])
+    add_article("https://x/2", "Something else", topics=["cisco"])
+
+    page = feed(client, q="CVE-2023-20198")
+
+    assert "Router flaw" in page and "Something else" not in page
+
+
 def test_search_percent_is_literal_not_wildcard(client, alice):
     add_article("https://x/1", "Patch rate 100%", topics=["cisco"])
     add_article("https://x/2", "Something else", topics=["cisco"])

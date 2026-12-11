@@ -192,6 +192,18 @@ def test_check_kev_includes_weakness_and_reference_links(alice):
     assert result["reference_links"] == ["https://vendor.example/advisory"]
 
 
+def test_search_by_cve_finds_articles_citing_it_anywhere(alice, bob):
+    # The CVE ID isn't in the title or description (it was found in the excerpt),
+    # but the article is linked to it, so a CVE search still finds it.
+    add_article("https://x/1", "Router flaw under attack", topics=["cisco"], cves=["CVE-2023-20198"])
+    add_article("https://x/2", "Unrelated", topics=["cisco"])
+    add_article("https://x/3", "Bob's copy", topics=["microsoft"], cves=["CVE-2023-20198"])
+
+    result = tools.search_news(alice.id, "cve-2023-20198")
+
+    assert [a["title"] for a in result["articles"]] == ["Router flaw under attack"]
+
+
 # --- get_my_bookmarks -------------------------------------------------------------
 
 def test_bookmarks_returns_only_this_users_with_notes(alice, bob):

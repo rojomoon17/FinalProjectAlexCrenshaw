@@ -114,7 +114,8 @@ def get_my_feed(user_id, since=None, limit=DEFAULT_LIMIT):
 def search_news(user_id, topic, limit=DEFAULT_LIMIT):
     """Search the user's cached feed (never the live news API). If `topic` is one
     of the user's followed topics, return that topic's articles; otherwise match
-    the text against article titles and descriptions."""
+    the text against article titles and descriptions (and, for a CVE ID, every
+    article that cites it)."""
     user = _user(user_id)
     term = " ".join(str(topic or "").split()).lower()
     if not 2 <= len(term) <= 40:

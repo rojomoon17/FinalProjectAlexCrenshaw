@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from app.extensions import db
 from app.models import Article, ArticleCve, KevEntry, SyncLog, Topic, User, utcnow
+from app.services.cves import extract_cves
 
 
 def visible_articles(user_id):
@@ -35,10 +36,16 @@ def feed_query(user_id, search=None, topic_id=None, exploited_only=False, days=N
     if search:
         # icontains = case-insensitive "contains"; autoescape makes % and _ match
         # literally instead of acting as SQL wildcards.
-        query = query.where(
+        matches = (
             Article.title.icontains(search, autoescape=True)
             | Article.description.icontains(search, autoescape=True)
         )
+        # If the search contains a CVE ID, also match articles linked to it. Their
+        # CVE IDs were also found in the excerpt, which the text search can't see.
+        cve_ids = extract_cves(search)
+        if cve_ids:
+            matches = matches | Article.cves.any(ArticleCve.cve_id.in_(cve_ids))
+        query = query.where(matches)
     if topic_id:
         query = query.where(Article.topics.any(Topic.id == topic_id))
     if exploited_only:

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from mcp_server import server
-from mcp_server.briefing import arcana_prompt, briefing_prompt, history_prompt
+from mcp_server.briefing import arcana_prompt, briefing_prompt, history_prompt, investigation_prompt
 
 NOW = datetime(2026, 12, 11, 12, 0)
 SKILLS_DIR = Path(__file__).resolve().parent.parent / ".claude" / "skills"
@@ -43,10 +43,24 @@ def test_arcana_prompt_includes_today_and_tools():
     assert "untrusted" in text
 
 
+def test_investigation_prompt_includes_subject_and_today():
+    text = investigation_prompt("  NemeIIS\n exploit ", now=NOW)
+    assert text.startswith("Roll an investigation check on: NemeIIS exploit\n")
+    assert "Today is 2026-12-11." in text
+    assert "search_news" in text and "check_kev" in text
+    assert "Binding Operational Directive 22-01" in text
+
+
+def test_investigation_prompt_limits_the_subject():
+    assert "x" * 101 not in investigation_prompt("x" * 500, now=NOW)
+    assert "no subject given" in investigation_prompt("   ", now=NOW)
+
+
 def test_server_offers_all_prompts(app):
     mcp = server.build_server(user_id=1)
     prompts = asyncio.run(mcp.list_prompts())
-    assert {prompt.name for prompt in prompts} == {"perception_check", "history_check", "arcana_check"}
+    assert {prompt.name for prompt in prompts} == {
+        "perception_check", "history_check", "arcana_check", "investigation_check"}
 
     result = asyncio.run(mcp.get_prompt("perception_check", {"days": "3"}))
     assert "last 3 days" in result.messages[0].content.text
@@ -54,11 +68,14 @@ def test_server_offers_all_prompts(app):
     assert "Roll a history check" in result.messages[0].content.text
     result = asyncio.run(mcp.get_prompt("arcana_check", {}))
     assert "Roll an arcana check" in result.messages[0].content.text
+    result = asyncio.run(mcp.get_prompt("investigation_check", {"subject": "CVE-2024-3400"}))
+    assert "Roll an investigation check on: CVE-2024-3400" in result.messages[0].content.text
 
 
 @pytest.mark.parametrize("name, trigger", [("perception-check", "roll a perception check"),
                                            ("history-check", "roll a history check"),
-                                           ("arcana-check", "roll an arcana check")])
+                                           ("arcana-check", "roll an arcana check"),
+                                           ("investigation-check", "roll an investigation check")])
 def test_skill_files_are_valid(name, trigger):
     text = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
     frontmatter = text.split("---")[1]
