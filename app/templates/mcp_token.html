@@ -16,8 +16,7 @@
       <h2 class="panel-title">{{ icon("key") }} Your new token</h2>
       <p><strong>Copy it now: it won't be shown again.</strong> Any previous token has stopped working.</p>
       <pre class="token">{{ new_token }}</pre>
-      <p>Add this line to the project's <code>.env</code> file (which git ignores):</p>
-      <pre>PC_MCP_TOKEN={{ new_token }}</pre>
+      <p>Give it to your AI agent's Perception Check MCP server as the <code>PC_MCP_TOKEN</code> setting.</p>
       <p class="muted small">Treat it like a password: anyone with it can read your feed and bookmarks.</p>
     </section>
   {% endif %}
@@ -49,9 +48,9 @@
 
       <h2 class="panel-title mt">Set up</h2>
       <ol class="steps">
-        <li>Generate a token and put it in <code>.env</code> as <code>PC_MCP_TOKEN</code>.</li>
-        <li>Register the server with Claude Code (see the README for the full paths):
-          <pre>claude mcp add perception-check -- .venv\Scripts\python.exe mcp_server\server.py</pre></li>
+        <li>Generate a token and copy it somewhere safe.</li>
+        <li>Connect the Perception Check MCP server to your AI agent (for example Claude Code)
+            and give it your token as <code>PC_MCP_TOKEN</code>.</li>
         <li>Ask: <em>“Brief me on this week's news about the vendors I follow and flag anything actively exploited.”</em></li>
       </ol>
     </section>
