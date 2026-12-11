@@ -12,7 +12,7 @@ import pytest
 from app import create_app
 from app.config import TestConfig
 from app.extensions import db
-from app.models import User
+from app.models import Article, ArticleCve, KevEntry, Topic, User, utcnow
 
 
 class CsrfTestConfig(TestConfig):
@@ -57,6 +57,39 @@ def make_user(app):
         return user
 
     return _make_user
+
+
+def follow_topic(user, name):
+    """Make `user` follow topic `name` (creating the shared topic if needed)."""
+    topic = db.session.scalar(db.select(Topic).filter_by(name=name)) or Topic(name=name)
+    if topic not in user.topics:
+        user.topics.append(topic)
+    db.session.commit()
+    return topic
+
+
+def add_article(url, title="Some article", topics=(), cves=(), published=None, description=""):
+    """Store an article linked to the given topic names, mentioning the given CVE IDs."""
+    article = Article(url=url, title=title, description=description, provider="test",
+                      published_at=published or utcnow())
+    db.session.add(article)
+    for name in topics:
+        article.topics.append(
+            db.session.scalar(db.select(Topic).filter_by(name=name)) or Topic(name=name)
+        )
+    for cve_id in cves:
+        article.cves.append(ArticleCve(cve_id=cve_id))
+    db.session.commit()
+    return article
+
+
+def add_kev(cve_id, vendor="Vendor", product="Product"):
+    """Put one CVE into the local KEV catalog."""
+    entry = KevEntry(cve_id=cve_id, vendor_project=vendor, product=product,
+                     vulnerability_name=f"{vendor} {product} vulnerability")
+    db.session.add(entry)
+    db.session.commit()
+    return entry
 
 
 def login(client, username, password="password123"):

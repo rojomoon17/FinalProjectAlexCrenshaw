@@ -7,6 +7,7 @@
        and see at a glance which stories mention vulnerabilities attackers are actively exploiting.</p>
     {% if current_user.is_authenticated %}
       <p>You're logged in as <strong>{{ current_user.username }}</strong>.</p>
+      <p><a class="button" href="{{ url_for('feed.index') }}">Go to your feed</a></p>
     {% else %}
       <p><a class="button" href="{{ url_for('auth.register') }}">Create an account</a>
          or <a href="{{ url_for('auth.login') }}">log in</a>.</p>

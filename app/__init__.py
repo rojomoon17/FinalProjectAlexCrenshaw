@@ -29,12 +29,14 @@ def create_app(config_class=Config):
 
     from app import models  # noqa: F401  (registers the user_loader with Flask-Login)
     from app.routes.auth import bp as auth_bp
+    from app.routes.feed import bp as feed_bp
     from app.routes.main import bp as main_bp
     from app.routes.topics import bp as topics_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(topics_bp)
+    app.register_blueprint(feed_bp)
 
     from app.cli import register_cli
 

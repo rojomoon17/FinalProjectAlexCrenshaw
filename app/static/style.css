@@ -107,6 +107,54 @@ a { color: var(--accent); }
   margin-bottom: 0.5rem;
 }
 
+.small { font-size: 0.85rem; }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+}
+.filters .field { margin-bottom: 0; }
+.filters input[type="text"], .filters select {
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+.filters .checkbox { display: flex; align-items: center; gap: 0.4rem; }
+.filters .checkbox label { margin: 0; font-weight: 400; }
+.filters .field-error { flex-basis: 100%; }
+
+.article { margin-bottom: 1rem; position: relative; }
+.article-exploited { border-left: 4px solid var(--danger); }
+.article-title { font-size: 1.1rem; margin: 0 0 0.25rem; }
+
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  margin-bottom: 0.4rem;
+}
+.badge-danger { background: var(--danger); color: #fff; }
+
+.chip {
+  display: inline-block;
+  background: #eef1f6;
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  margin: 0 0.25rem 0.25rem 0;
+  font-size: 0.8rem;
+}
+.chip-danger { background: #fbe4e2; color: var(--danger); font-weight: 600; }
+
+.pagination { display: flex; gap: 1rem; justify-content: center; margin: 1.5rem 0; }
+
 .site-footer {
   text-align: center;
   color: var(--muted);

@@ -5,8 +5,8 @@
 """WTForms forms. Every FlaskForm includes a hidden CSRF token automatically."""
 
 from flask_wtf import FlaskForm
-from wtforms import PasswordField, StringField, SubmitField
-from wtforms.validators import DataRequired, EqualTo, Length, Regexp, ValidationError
+from wtforms import BooleanField, PasswordField, SelectChoice, SelectField, StringField, SubmitField
+from wtforms.validators import DataRequired, EqualTo, Length, Optional, Regexp, ValidationError
 
 from app.extensions import db
 from app.models import User
@@ -59,6 +59,27 @@ class TopicForm(FlaskForm):
         ],
     )
     submit = SubmitField("Follow")
+
+
+class FeedFilterForm(FlaskForm):
+    """Search/filter form for the feed. It is submitted with GET (the filters end up
+    in the URL, so results can be bookmarked and shared), and GET requests never
+    change data, so it has no CSRF token. CSRF protects every POST form."""
+
+    class Meta:
+        csrf = False
+
+    q = StringField("Search", filters=[lambda v: v.strip() if v else v],
+                    validators=[Optional(), Length(max=100)])
+    topic = SelectField("Topic", coerce=int, default=0)  # choices set in the route
+    days = SelectField(
+        "Published",
+        coerce=int,
+        default=30,
+        choices=[SelectChoice(1, "Last 24 hours"), SelectChoice(7, "Last 7 days"),
+                 SelectChoice(30, "Last 30 days"), SelectChoice(0, "Any time")],
+    )
+    exploited = BooleanField("Actively exploited only")
 
 
 class LoginForm(FlaskForm):
