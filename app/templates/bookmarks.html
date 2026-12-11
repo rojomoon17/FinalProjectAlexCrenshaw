@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Bookmarks · Perception Check{% endblock %}
+
+{% block content %}
+  <h1>Your bookmarks</h1>
+
+  {% if not bookmarks %}
+    <p>No bookmarks yet. Open an article's <em>Details</em> page in your
+       <a href="{{ url_for('feed.index') }}">feed</a> to bookmark it.</p>
+  {% endif %}
+
+  {% for bookmark in bookmarks %}
+    {% set article = bookmark.article %}
+    <article class="card article {% if article.id in exploited %}article-exploited{% endif %}">
+      {% if article.id in exploited %}
+        <span class="badge badge-danger">Actively exploited</span>
+      {% endif %}
+      <h2 class="article-title">
+        <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+      </h2>
+      <p class="muted small">
+        {{ article.source_name or "Unknown source" }}
+        · bookmarked {{ bookmark.created_at.strftime("%Y-%m-%d") }}
+        {% for cve_id in exploited.get(article.id, []) %}<span class="chip chip-danger">{{ cve_id }}</span>{% endfor %}
+      </p>
+
+      <form method="post" action="{{ url_for('bookmarks.edit', bookmark_id=bookmark.id) }}" class="note-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="note-{{ bookmark.id }}" class="small muted">Note</label>
+        <textarea id="note-{{ bookmark.id }}" name="note" maxlength="500" rows="2">{{ bookmark.note }}</textarea>
+        <button type="submit" class="button">Update note</button>
+      </form>
+      <form method="post" action="{{ url_for('bookmarks.delete', bookmark_id=bookmark.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-button">Remove bookmark</button>
+      </form>
+    </article>
+  {% endfor %}
+{% endblock %}

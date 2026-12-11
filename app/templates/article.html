@@ -24,6 +24,22 @@
     <p><a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read the full article &nearr;</a></p>
   </article>
 
+  <section class="card">
+    <h2>{% if bookmark %}Bookmarked{% else %}Bookmark this article{% endif %}</h2>
+    <form method="post" action="{{ url_for('bookmarks.save', article_id=article.id) }}" class="note-form">
+      {{ form.hidden_tag() }}
+      {{ form.note.label(class="small muted") }}
+      {{ form.note(rows=3, maxlength=500) }}
+      {{ form.submit(class="button", value="Update note" if bookmark else "Save bookmark") }}
+    </form>
+    {% if bookmark %}
+      <form method="post" action="{{ url_for('bookmarks.delete', bookmark_id=bookmark.id) }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-button">Remove bookmark</button>
+      </form>
+    {% endif %}
+  </section>
+
   <h2>Vulnerabilities mentioned</h2>
   {% if not cve_ids %}
     <p class="muted">No CVE IDs were found in this article's title, description or excerpt.

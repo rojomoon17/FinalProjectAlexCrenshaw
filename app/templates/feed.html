@@ -44,7 +44,7 @@
         {{ article.source_name or "Unknown source" }}
         {% if article.published_at %}· {{ article.published_at.strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}
         {% for topic in own_topics[article.id] %}<span class="chip">{{ topic.name }}</span>{% endfor %}
-        · <a href="{{ url_for('articles.detail', article_id=article.id) }}">Details</a>
+        · <a href="{{ url_for('articles.detail', article_id=article.id) }}">Details &amp; bookmark</a>
       </p>
       {% if article.description %}<p>{{ article.description|truncate(300) }}</p>{% endif %}
       {% if article.cves %}

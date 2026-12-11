@@ -160,6 +160,16 @@ a { color: var(--accent); }
 .kev-details dt { font-weight: 600; color: var(--muted); }
 .kev-details dd { margin: 0; }
 
+.note-form { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.5rem 0; }
+.note-form textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+.note-form .button { align-self: flex-start; }
+
 .pagination { display: flex; gap: 1rem; justify-content: center; margin: 1.5rem 0; }
 
 .site-footer {

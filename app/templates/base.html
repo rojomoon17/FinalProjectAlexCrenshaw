@@ -13,6 +13,7 @@
       {% if current_user.is_authenticated %}
         <a href="{{ url_for('feed.index') }}">Feed</a>
         <a href="{{ url_for('topics.index') }}">Topics</a>
+        <a href="{{ url_for('bookmarks.index') }}">Bookmarks</a>
         <span class="muted">{{ current_user.username }}</span>
         {# Logout is a POST with a CSRF token, not a plain link. #}
         <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">

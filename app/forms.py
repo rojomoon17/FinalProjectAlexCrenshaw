@@ -5,7 +5,15 @@
 """WTForms forms. Every FlaskForm includes a hidden CSRF token automatically."""
 
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, PasswordField, SelectChoice, SelectField, StringField, SubmitField
+from wtforms import (
+    BooleanField,
+    PasswordField,
+    SelectChoice,
+    SelectField,
+    StringField,
+    SubmitField,
+    TextAreaField,
+)
 from wtforms.validators import DataRequired, EqualTo, Length, Optional, Regexp, ValidationError
 
 from app.extensions import db
@@ -80,6 +88,15 @@ class FeedFilterForm(FlaskForm):
                  SelectChoice(30, "Last 30 days"), SelectChoice(0, "Any time")],
     )
     exploited = BooleanField("Actively exploited only")
+
+
+class BookmarkForm(FlaskForm):
+    note = TextAreaField(
+        "Note (optional)",
+        filters=[lambda v: v.strip() if v else v],
+        validators=[Optional(), Length(max=500)],
+    )
+    submit = SubmitField("Save bookmark")
 
 
 class LoginForm(FlaskForm):
