@@ -1,3 +1,4 @@
+{% from "_icons.html" import icon %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,30 +9,45 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="{{ url_for('main.index') }}">Perception Check</a>
-    <nav>
+    <div class="header-inner">
+      <a class="brand" href="{{ url_for('main.index') }}">
+        <span class="brand-mark">{{ icon("shield") }}</span>
+        Perception Check
+      </a>
+
       {% if current_user.is_authenticated %}
-        <a href="{{ url_for('feed.index') }}">Feed</a>
-        <a href="{{ url_for('topics.index') }}">Topics</a>
-        <a href="{{ url_for('bookmarks.index') }}">Bookmarks</a>
-        <a href="{{ url_for('account.mcp_token') }}">MCP</a>
-        <span class="muted">{{ current_user.username }}</span>
-        {# Logout is a POST with a CSRF token, not a plain link. #}
-        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="link-button">Log out</button>
-        </form>
+        {# request.blueprint is the part of the app handling this page; used to
+           highlight the current section. Article pages belong to the feed. #}
+        {% set section = request.blueprint %}
+        <nav class="main-nav" aria-label="Main">
+          <a href="{{ url_for('feed.index') }}" class="{{ 'active' if section in ('feed', 'articles') }}">{{ icon("feed") }}<span>Feed</span></a>
+          <a href="{{ url_for('topics.index') }}" class="{{ 'active' if section == 'topics' }}">{{ icon("tag") }}<span>Topics</span></a>
+          <a href="{{ url_for('bookmarks.index') }}" class="{{ 'active' if section == 'bookmarks' }}">{{ icon("bookmark") }}<span>Bookmarks</span></a>
+          <a href="{{ url_for('account.mcp_token') }}" class="{{ 'active' if section == 'account' }}">{{ icon("terminal") }}<span>MCP</span></a>
+        </nav>
+        <div class="user-menu">
+          <span class="user-chip">{{ icon("user") }}{{ current_user.username }}</span>
+          {# Logout is a POST with a CSRF token, not a plain link. #}
+          <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-button small">Log out</button>
+          </form>
+        </div>
       {% else %}
-        <a href="{{ url_for('auth.login') }}">Log in</a>
-        <a href="{{ url_for('auth.register') }}">Register</a>
+        <div class="user-menu">
+          <a href="{{ url_for('auth.login') }}">Log in</a>
+          <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-sm">Create account</a>
+        </div>
       {% endif %}
-    </nav>
+    </div>
   </header>
 
   <main class="container">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
-        <div class="flash flash-{{ category }}">{{ message }}</div>
+        <div class="flash flash-{{ category }}" role="status">
+          {{ icon("check" if category == "success" else "alert") }}<span>{{ message }}</span>
+        </div>
       {% endfor %}
     {% endwith %}
 
@@ -39,7 +55,10 @@
   </main>
 
   <footer class="site-footer">
-    News via NewsAPI/GNews &middot; Exploit data from CISA's Known Exploited Vulnerabilities catalog
+    <div class="footer-inner">
+      <span>News via NewsAPI / GNews &middot; Exploitation data: CISA Known Exploited Vulnerabilities catalog</span>
+      <span>Article text comes from third-party sites &middot; INF 601 Final Project</span>
+    </div>
   </footer>
 </body>
 </html>

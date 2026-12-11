@@ -49,6 +49,13 @@ def feed_query(user_id, search=None, topic_id=None, exploited_only=False, days=N
     return query.order_by(Article.published_at.desc().nulls_last(), Article.id.desc())
 
 
+def count_rows(query):
+    """How many rows a SELECT would return (without loading them)."""
+    return db.session.scalar(
+        db.select(db.func.count()).select_from(query.order_by(None).subquery())
+    )
+
+
 def get_visible_article(user_id, article_id):
     """One article if this user may see it, else None (callers turn None into 404)."""
     return db.session.scalar(visible_articles(user_id).where(Article.id == article_id))

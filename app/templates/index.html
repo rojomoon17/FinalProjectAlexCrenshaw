@@ -1,16 +1,66 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block content %}
   <section class="hero">
-    <h1>Perception Check</h1>
-    <p>Your personal cybersecurity news feed. Follow the topics and vendors you care about,
-       and see at a glance which stories mention vulnerabilities attackers are actively exploiting.</p>
-    {% if current_user.is_authenticated %}
-      <p>You're logged in as <strong>{{ current_user.username }}</strong>.</p>
-      <p><a class="button" href="{{ url_for('feed.index') }}">Go to your feed</a></p>
-    {% else %}
-      <p><a class="button" href="{{ url_for('auth.register') }}">Create an account</a>
-         or <a href="{{ url_for('auth.login') }}">log in</a>.</p>
-    {% endif %}
+    <div>
+      <p class="eyebrow">Threat-aware news feed</p>
+      <h1>Know which headlines are about <em>actively exploited</em> vulnerabilities.</h1>
+      <p class="lead">Perception Check collects cybersecurity news for the vendors and topics you
+         follow and checks every CVE it mentions against CISA's Known Exploited Vulnerabilities
+         catalog, so the stories that need attention stand out.</p>
+      {% if current_user.is_authenticated %}
+        <p class="dim">You're logged in as <strong>{{ current_user.username }}</strong>.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="{{ url_for('feed.index') }}">{{ icon("feed") }} Go to your feed</a>
+          <a class="btn btn-ghost" href="{{ url_for('topics.index') }}">Manage topics</a>
+        </div>
+      {% else %}
+        <div class="actions">
+          <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Create an account</a>
+          <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Log in</a>
+        </div>
+      {% endif %}
+    </div>
+
+    {# A static illustration of what a flagged story looks like in the feed. #}
+    <div aria-hidden="true">
+      <p class="example-label">Example of a flagged story</p>
+      <div class="card article-card is-exploited">
+        <div class="article-top">
+          <span class="badge badge-danger">{{ icon("alert") }} Actively exploited</span>
+          <span class="article-meta">Example Security News &middot; 3h ago</span>
+        </div>
+        <p class="article-title">Attackers target firewall flaw days after disclosure</p>
+        <p class="article-desc">The vendor urges customers to apply the hotfix as exploitation spreads.</p>
+        <div class="article-foot">
+          <div class="chips">
+            <span class="chip chip-cve chip-danger">CVE-2024-3400</span>
+            <span class="chip chip-topic">#palo alto networks</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature-grid">
+    <div class="card feature">
+      {{ icon("tag") }}
+      <h3>Follow what matters</h3>
+      <p>Pick vendors and themes like <em>cisco</em>, <em>ivanti</em> or <em>ransomware</em>.
+         News is fetched on a schedule and cached, never on page load.</p>
+    </div>
+    <div class="card feature">
+      {{ icon("shield") }}
+      <h3>Cross-checked with CISA KEV</h3>
+      <p>CVE IDs in each story are matched against the KEV catalog, refreshed daily. Stories
+         that never cite a CVE ID can't be checked, and the app says so.</p>
+    </div>
+    <div class="card feature">
+      {{ icon("terminal") }}
+      <h3>Brief me, Claude</h3>
+      <p>An MCP server lets an AI agent read your feed and look up CVEs. It can't see
+         other users' data or change anything except your bookmarks.</p>
+    </div>
   </section>
 {% endblock %}

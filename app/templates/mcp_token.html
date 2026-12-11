@@ -1,41 +1,73 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}MCP access · Perception Check{% endblock %}
 
 {% block content %}
-  <h1>MCP access</h1>
-  <p>The Perception Check MCP server lets an AI agent (such as Claude Code) read <strong>your</strong>
-     feed, look up CVEs, and save bookmarks for you. It can't see other users' data and it can't
-     change anything except your bookmarks.</p>
+  <div class="page-head">
+    <div>
+      <h1>MCP access</h1>
+      <p>Let an AI agent such as Claude Code brief you on your feed.</p>
+    </div>
+  </div>
 
   {% if new_token %}
     <section class="card token-box">
-      <h2>Your new token</h2>
+      <h2 class="panel-title">{{ icon("key") }} Your new token</h2>
       <p><strong>Copy it now: it won't be shown again.</strong> Any previous token has stopped working.</p>
       <pre class="token">{{ new_token }}</pre>
       <p>Add this line to the project's <code>.env</code> file (which git ignores):</p>
       <pre>PC_MCP_TOKEN={{ new_token }}</pre>
-      <p class="muted small">Treat it like a password. Anyone with it can read your feed and bookmarks.</p>
+      <p class="muted small">Treat it like a password: anyone with it can read your feed and bookmarks.</p>
     </section>
   {% endif %}
 
-  <section class="card">
-    {% if current_user.mcp_token_hash %}
-      <p>You have an active MCP token.</p>
-    {% else %}
-      <p>You don't have an MCP token yet.</p>
-    {% endif %}
-    <form method="post" action="{{ url_for('account.create_mcp_token') }}" class="inline-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button type="submit" class="button">
-        {% if current_user.mcp_token_hash %}Replace token{% else %}Generate token{% endif %}
-      </button>
-    </form>
-    {% if current_user.mcp_token_hash %}
-      <form method="post" action="{{ url_for('account.revoke_mcp_token') }}" class="inline-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="link-button">Revoke token</button>
-      </form>
-    {% endif %}
-  </section>
+  <div class="layout-split">
+    <section class="panel">
+      <h2 class="panel-title">{{ icon("key") }} Token</h2>
+      <p>
+        {% if current_user.mcp_token_hash %}
+          <span class="status-dot status-ok"></span>You have an active MCP token.
+        {% else %}
+          <span class="status-dot status-wait"></span>You don't have an MCP token yet.
+        {% endif %}
+      </p>
+      <div class="actions">
+        <form method="post" action="{{ url_for('account.create_mcp_token') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-primary">
+            {% if current_user.mcp_token_hash %}Replace token{% else %}Generate token{% endif %}
+          </button>
+        </form>
+        {% if current_user.mcp_token_hash %}
+          <form method="post" action="{{ url_for('account.revoke_mcp_token') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-button link-danger small">Revoke token</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <h2 class="panel-title mt">Set up</h2>
+      <ol class="steps">
+        <li>Generate a token and put it in <code>.env</code> as <code>PC_MCP_TOKEN</code>.</li>
+        <li>Register the server with Claude Code (see the README for the full paths):
+          <pre>claude mcp add perception-check -- .venv\Scripts\python.exe mcp_server\server.py</pre></li>
+        <li>Ask: <em>“Brief me on this week's news about the vendors I follow and flag anything actively exploited.”</em></li>
+      </ol>
+    </section>
+
+    <section class="panel">
+      <h2 class="panel-title">{{ icon("terminal") }} What the agent can do</h2>
+      <ul class="tool-list">
+        <li><code>get_my_feed</code> — read your recent articles</li>
+        <li><code>search_news</code> — search your cached feed</li>
+        <li><code>get_article_cves</code> — CVEs in an article, with KEV details</li>
+        <li><code>check_kev</code> — look up one CVE in the KEV catalog</li>
+        <li><code>save_bookmark</code> — the only tool that changes anything</li>
+      </ul>
+      <p class="muted small mt">It only ever sees <strong>your</strong> data,
+         gets short snippets rather than full article text, and is told to treat article text as
+         untrusted.</p>
+    </section>
+  </div>
 {% endblock %}

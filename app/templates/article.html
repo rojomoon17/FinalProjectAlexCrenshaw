@@ -1,72 +1,89 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}{{ article.title|truncate(60) }} · Perception Check{% endblock %}
 
 {% block content %}
-  <p><a href="{{ url_for('feed.index') }}">&larr; Back to feed</a></p>
+  <p class="small"><a href="{{ url_for('feed.index') }}">&larr; Back to feed</a></p>
 
-  {# All article text is third-party content: Jinja escapes it; never use |safe. #}
-  <article class="card article {% if kev %}article-exploited{% endif %}">
-    {% if kev %}
-      <span class="badge badge-danger">Actively exploited</span>
-    {% endif %}
-    <h1 class="article-title">{{ article.title }}</h1>
-    <p class="muted small">
-      {{ article.source_name or "Unknown source" }}
-      {% if article.published_at %}· {{ article.published_at.strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}
-      · via {{ article.provider }}
-      {% for topic in topics %}<span class="chip">{{ topic.name }}</span>{% endfor %}
-    </p>
-    {% if article.description %}<p>{{ article.description }}</p>{% endif %}
-    {% if article.snippet %}
-      <p class="muted small">Excerpt from the news API: “{{ article.snippet }}”</p>
-    {% endif %}
-    <p><a class="button" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read the full article &nearr;</a></p>
-  </article>
+  <div class="layout-detail">
+    <div>
+      {# All article text is third-party content: Jinja escapes it; never use |safe. #}
+      <article class="card article-hero {{ 'is-exploited' if kev }}">
+        <div class="article-top">
+          {% if kev %}<span class="badge badge-danger">{{ icon("alert") }} Actively exploited</span>{% endif %}
+          <span class="article-meta">
+            {{ article.source_name or "Unknown source" }}
+            {% if article.published_at %}&middot; <time title="{{ article.published_at|time_ago }}">{{ article.published_at|utc }}</time>{% endif %}
+            &middot; via {{ article.provider }}
+          </span>
+        </div>
+        <h1>{{ article.title }}</h1>
+        {% if article.description %}<p class="article-desc">{{ article.description }}</p>{% endif %}
+        {% if article.snippet %}
+          <p class="excerpt">Excerpt from the news API: “{{ article.snippet }}”</p>
+        {% endif %}
+        <div class="actions">
+          <a class="btn btn-primary" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">Read the full article {{ icon("external") }}</a>
+          {% for topic in topics %}<span class="chip chip-topic">#{{ topic.name }}</span>{% endfor %}
+        </div>
+      </article>
 
-  <section class="card">
-    <h2>{% if bookmark %}Bookmarked{% else %}Bookmark this article{% endif %}</h2>
-    <form method="post" action="{{ url_for('bookmarks.save', article_id=article.id) }}" class="note-form">
-      {{ form.hidden_tag() }}
-      {{ form.note.label(class="small muted") }}
-      {{ form.note(rows=3, maxlength=500) }}
-      {{ form.submit(class="button", value="Update note" if bookmark else "Save bookmark") }}
-    </form>
-    {% if bookmark %}
-      <form method="post" action="{{ url_for('bookmarks.delete', bookmark_id=bookmark.id) }}" class="inline-form">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="link-button">Remove bookmark</button>
-      </form>
-    {% endif %}
-  </section>
+      <h2 class="section-title">Vulnerabilities mentioned</h2>
+      {% if not cve_ids %}
+        <div class="empty-state">
+          {{ icon("search") }}
+          <p>No CVE IDs were found in this article's title, description or excerpt.
+             That doesn't mean it isn't about an exploited vulnerability: many stories describe a flaw
+             without its CVE ID, and the news API only provides a short excerpt.</p>
+        </div>
+      {% else %}
+        {% for cve_id in cve_ids %}
+          {% set entry = kev.get(cve_id) %}
+          <section class="card cve-card {{ 'is-exploited' if entry }}">
+            <div class="cve-head">
+              <a class="cve-id" href="https://nvd.nist.gov/vuln/detail/{{ cve_id }}" target="_blank" rel="noopener noreferrer">{{ cve_id }}</a>
+              {% if entry %}
+                <span class="badge badge-danger">In CISA KEV</span>
+                {% if entry.known_ransomware_use == "Known" %}<span class="chip chip-warning">Used in ransomware</span>{% endif %}
+              {% else %}
+                <span class="chip">Not in KEV catalog</span>
+              {% endif %}
+            </div>
+            {% if entry %}
+              <dl class="kev-details">
+                <dt>Vulnerability</dt><dd>{{ entry.vulnerability_name }}</dd>
+                <dt>Vendor / product</dt><dd>{{ entry.vendor_project }} / {{ entry.product }}</dd>
+                <dt>Added to KEV</dt><dd class="mono">{{ entry.date_added or "unknown" }}</dd>
+                <dt>Federal fix deadline</dt><dd class="mono">{{ entry.due_date or "unknown" }}</dd>
+                <dt>Used in ransomware</dt><dd>{{ entry.known_ransomware_use or "Unknown" }}</dd>
+                <dt>Required action</dt><dd>{{ entry.required_action }}</dd>
+                <dt>Description</dt><dd>{{ entry.short_description }}</dd>
+              </dl>
+            {% else %}
+              <p class="muted small">CISA hasn't listed this CVE as known to be exploited (as of the last catalog sync).</p>
+            {% endif %}
+          </section>
+        {% endfor %}
+      {% endif %}
+    </div>
 
-  <h2>Vulnerabilities mentioned</h2>
-  {% if not cve_ids %}
-    <p class="muted">No CVE IDs were found in this article's title, description or excerpt.
-       That doesn't mean it isn't about an exploited vulnerability: many stories describe a flaw
-       without its CVE ID, and the news API only provides a short excerpt.</p>
-  {% else %}
-    {% for cve_id in cve_ids %}
-      {% set entry = kev.get(cve_id) %}
-      <section class="card cve {% if entry %}article-exploited{% endif %}">
-        <h3>
-          <a href="https://nvd.nist.gov/vuln/detail/{{ cve_id }}" target="_blank" rel="noopener noreferrer">{{ cve_id }}</a>
-          {% if entry %}<span class="badge badge-danger">In CISA KEV</span>{% else %}<span class="chip">Not in KEV catalog</span>{% endif %}
-        </h3>
-        {% if entry %}
-          <dl class="kev-details">
-            <dt>Vulnerability</dt><dd>{{ entry.vulnerability_name }}</dd>
-            <dt>Vendor / product</dt><dd>{{ entry.vendor_project }} / {{ entry.product }}</dd>
-            <dt>Added to KEV</dt><dd>{{ entry.date_added or "unknown" }}</dd>
-            <dt>Federal fix deadline</dt><dd>{{ entry.due_date or "unknown" }}</dd>
-            <dt>Used in ransomware</dt><dd>{{ entry.known_ransomware_use or "Unknown" }}</dd>
-            <dt>Required action</dt><dd>{{ entry.required_action }}</dd>
-            <dt>Description</dt><dd>{{ entry.short_description }}</dd>
-          </dl>
-        {% else %}
-          <p class="muted small">CISA hasn't listed this CVE as known to be exploited (as of the last catalog sync).</p>
+    <aside class="sidebar">
+      <section class="panel">
+        <h2 class="panel-title">{{ icon("bookmark") }} {% if bookmark %}Bookmarked{% else %}Bookmark this article{% endif %}</h2>
+        <form method="post" action="{{ url_for('bookmarks.save', article_id=article.id) }}" class="note-form">
+          {{ form.hidden_tag() }}
+          {{ form.note.label(class="field-label") }}
+          {{ form.note(rows=4, maxlength=500, placeholder="Why does this matter to you?") }}
+          {{ form.submit(class="btn btn-primary", value="Update note" if bookmark else "Save bookmark") }}
+        </form>
+        {% if bookmark %}
+          <form method="post" action="{{ url_for('bookmarks.delete', bookmark_id=bookmark.id) }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="link-button link-danger small">Remove bookmark</button>
+          </form>
         {% endif %}
       </section>
-    {% endfor %}
-  {% endif %}
+    </aside>
+  </div>
 {% endblock %}

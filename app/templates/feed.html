@@ -1,67 +1,127 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Your feed · Perception Check{% endblock %}
 
 {% block content %}
-  <h1>Your feed</h1>
-  <p class="muted small">
-    {% if last_fetch %}News last fetched {{ last_fetch.strftime("%Y-%m-%d %H:%M") }} UTC.{% else %}No news fetched yet.{% endif %}
-    On the free NewsAPI plan, articles appear about 24 hours after publication.
-  </p>
+  <div class="page-head">
+    <div>
+      <h1>Your feed</h1>
+      <p>Security news for the topics you follow, newest first.</p>
+    </div>
+  </div>
 
-  {# GET form: filters go in the URL. No CSRF token needed because nothing is changed. #}
-  <form method="get" class="card filters">
-    <div class="field">{{ form.q.label }} {{ form.q(placeholder="title or description", maxlength=100) }}</div>
-    <div class="field">{{ form.topic.label }} {{ form.topic() }}</div>
-    <div class="field">{{ form.days.label }} {{ form.days() }}</div>
-    <div class="field checkbox">{{ form.exploited() }} {{ form.exploited.label }}</div>
-    <button type="submit" class="button">Apply</button>
-    {% for field in [form.q, form.topic, form.days] %}
-      {% for error in field.errors %}<p class="field-error">{{ field.label.text }}: {{ error }}</p>{% endfor %}
-    {% endfor %}
-  </form>
+  <div class="layout-sidebar">
+    <aside class="sidebar">
+      {# GET form: filters go in the URL. No CSRF token needed because nothing is changed. #}
+      <form method="get" class="panel filters">
+        <h2 class="panel-title">{{ icon("search") }} Filter</h2>
+        <div class="field">{{ form.q.label }} {{ form.q(placeholder="Title or description", maxlength=100, type="search") }}</div>
+        <div class="field">{{ form.topic.label }} {{ form.topic() }}</div>
+        <div class="field">{{ form.days.label }} {{ form.days() }}</div>
+        <label class="switch">
+          {{ form.exploited() }}<span class="switch-track"></span>
+          <span>{{ form.exploited.label.text }}</span>
+        </label>
+        {% for field in [form.q, form.topic, form.days] %}
+          {% for error in field.errors %}<p class="field-error">{{ field.label.text }}: {{ error }}</p>{% endfor %}
+        {% endfor %}
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Apply</button>
+          <a href="{{ url_for('feed.index') }}" class="small">Reset</a>
+        </div>
+      </form>
 
-  {% if not has_topics %}
-    <p>You aren't following any topics yet. <a href="{{ url_for('topics.index') }}">Pick some topics</a>
-       to start your feed.</p>
-  {% elif not page.items %}
-    <p>No articles match. If you just followed a topic, its news arrives with the next scheduled fetch.</p>
-  {% endif %}
+      <section class="panel">
+        <h2 class="panel-title">{{ icon("tag") }} Your topics</h2>
+        {% if topics %}
+          <ul class="topic-nav">
+            {% for topic in topics %}
+              <li><a href="{{ url_for('feed.index', topic=topic.id) }}"
+                     class="{{ 'active' if active_topic_id == topic.id }}">{{ topic.name }}</a></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        <a href="{{ url_for('topics.index') }}" class="small">Manage topics &rarr;</a>
+      </section>
 
-  {% for article in page.items %}
-    {# Everything below comes from third-party news sites. Jinja escapes it automatically;
-       never add |safe here. #}
-    <article class="card article {% if article.id in exploited %}article-exploited{% endif %}">
-      {% if article.id in exploited %}
-        <span class="badge badge-danger" title="Mentions a CVE in CISA's Known Exploited Vulnerabilities catalog">
-          Actively exploited
-        </span>
-      {% endif %}
-      <h2 class="article-title">
-        <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
-      </h2>
-      <p class="muted small">
-        {{ article.source_name or "Unknown source" }}
-        {% if article.published_at %}· {{ article.published_at.strftime("%Y-%m-%d %H:%M") }} UTC{% endif %}
-        {% for topic in own_topics[article.id] %}<span class="chip">{{ topic.name }}</span>{% endfor %}
-        · <a href="{{ url_for('articles.detail', article_id=article.id) }}">Details &amp; bookmark</a>
-      </p>
-      {% if article.description %}<p>{{ article.description|truncate(300) }}</p>{% endif %}
-      {% if article.cves %}
-        <p class="small">
-          {% for cve in article.cves|sort(attribute="cve_id") %}
-            <span class="chip {% if cve.cve_id in exploited.get(article.id, []) %}chip-danger{% endif %}">{{ cve.cve_id }}</span>
-          {% endfor %}
+      <section class="panel freshness">
+        <h2 class="panel-title">{{ icon("clock") }} Data freshness</h2>
+        <p>News last fetched:
+          {% if last_fetch %}<strong title="{{ last_fetch|utc }}">{{ last_fetch|time_ago }}</strong>{% else %}<strong>not yet</strong>{% endif %}
         </p>
-      {% endif %}
-    </article>
-  {% endfor %}
+        <p class="muted">On the free NewsAPI plan, articles appear about 24 hours after publication.
+           Flags only cover articles that cite a CVE ID.</p>
+      </section>
+    </aside>
 
-  {% if page.pages > 1 %}
-    <nav class="pagination">
-      {% if page.has_prev %}<a href="{{ url_for('feed.index', page=page.prev_num, **filter_args) }}">&larr; Newer</a>{% endif %}
-      <span class="muted">Page {{ page.page }} of {{ page.pages }}</span>
-      {% if page.has_next %}<a href="{{ url_for('feed.index', page=page.next_num, **filter_args) }}">Older &rarr;</a>{% endif %}
-    </nav>
-  {% endif %}
+    <section>
+      <div class="stats">
+        <div class="stat">
+          <span class="stat-value">{{ page.total }}</span>
+          <span class="stat-label">matching articles</span>
+        </div>
+        <div class="stat {{ 'stat-alert' if exploited_total }}">
+          <span class="stat-value">{{ exploited_total }}</span>
+          <span class="stat-label">cite a CISA KEV-listed CVE</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">{{ topics|length }}</span>
+          <span class="stat-label">topics followed</span>
+        </div>
+      </div>
+
+      {% if not topics %}
+        <div class="empty-state">
+          {{ icon("tag") }}
+          <h2>Start by following some topics</h2>
+          <p>Pick vendors or themes like <em>cisco</em> or <em>ransomware</em> and your feed fills up after the next fetch.</p>
+          <a href="{{ url_for('topics.index') }}" class="btn btn-primary">Choose topics</a>
+        </div>
+      {% elif not page.items %}
+        <div class="empty-state">
+          {{ icon("inbox") }}
+          <h2>No articles match</h2>
+          <p>Try a wider date range or reset the filters. If you just followed a topic, its news arrives with the next scheduled fetch.</p>
+        </div>
+      {% endif %}
+
+      {% for article in page.items %}
+        {# Everything below comes from third-party news sites. Jinja escapes it automatically;
+           never add |safe here. #}
+        <article class="card article-card {{ 'is-exploited' if article.id in exploited }}">
+          <div class="article-top">
+            {% if article.id in exploited %}
+              <span class="badge badge-danger" title="Mentions a CVE in CISA's Known Exploited Vulnerabilities catalog">{{ icon("alert") }} Actively exploited</span>
+            {% endif %}
+            <span class="article-meta">
+              {{ article.source_name or "Unknown source" }}
+              {% if article.published_at %}&middot; <time title="{{ article.published_at|utc }}">{{ article.published_at|time_ago }}</time>{% endif %}
+            </span>
+          </div>
+          <h2 class="article-title">
+            <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+          </h2>
+          {% if article.description %}<p class="article-desc">{{ article.description|truncate(260) }}</p>{% endif %}
+          <div class="article-foot">
+            <div class="chips">
+              {% for cve in article.cves|sort(attribute="cve_id") %}
+                <span class="chip chip-cve {{ 'chip-danger' if cve.cve_id in exploited.get(article.id, []) }}">{{ cve.cve_id }}</span>
+              {% endfor %}
+              {% for topic in own_topics[article.id] %}<span class="chip chip-topic">#{{ topic.name }}</span>{% endfor %}
+            </div>
+            <a class="btn btn-ghost btn-sm" href="{{ url_for('articles.detail', article_id=article.id) }}">Details &amp; bookmark</a>
+          </div>
+        </article>
+      {% endfor %}
+
+      {% if page.pages > 1 %}
+        <nav class="pagination" aria-label="Pages">
+          <span>{% if page.has_prev %}<a href="{{ url_for('feed.index', page=page.prev_num, **filter_args) }}">&larr; Newer</a>{% endif %}</span>
+          <span class="muted">Page {{ page.page }} of {{ page.pages }}</span>
+          <span>{% if page.has_next %}<a href="{{ url_for('feed.index', page=page.next_num, **filter_args) }}">Older &rarr;</a>{% endif %}</span>
+        </nav>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

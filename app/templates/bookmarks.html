@@ -1,39 +1,57 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Bookmarks · Perception Check{% endblock %}
 
 {% block content %}
-  <h1>Your bookmarks</h1>
+  <div class="page-head">
+    <div>
+      <h1>Your bookmarks</h1>
+      <p>Saved articles and your notes. Only you can see them.</p>
+    </div>
+  </div>
 
   {% if not bookmarks %}
-    <p>No bookmarks yet. Open an article's <em>Details</em> page in your
-       <a href="{{ url_for('feed.index') }}">feed</a> to bookmark it.</p>
+    <div class="empty-state">
+      {{ icon("bookmark") }}
+      <h2>No bookmarks yet</h2>
+      <p>Open an article's <em>Details</em> page in your feed to bookmark it with a note.</p>
+      <a href="{{ url_for('feed.index') }}" class="btn btn-primary">Go to your feed</a>
+    </div>
   {% endif %}
 
   {% for bookmark in bookmarks %}
     {% set article = bookmark.article %}
-    <article class="card article {% if article.id in exploited %}article-exploited{% endif %}">
-      {% if article.id in exploited %}
-        <span class="badge badge-danger">Actively exploited</span>
-      {% endif %}
+    <article class="card article-card {{ 'is-exploited' if article.id in exploited }}">
+      <div class="article-top">
+        {% if article.id in exploited %}
+          <span class="badge badge-danger">{{ icon("alert") }} Actively exploited</span>
+        {% endif %}
+        <span class="article-meta">
+          {{ article.source_name or "Unknown source" }}
+          &middot; bookmarked <span title="{{ bookmark.created_at|utc }}">{{ bookmark.created_at|time_ago }}</span>
+        </span>
+      </div>
       <h2 class="article-title">
         <a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
       </h2>
-      <p class="muted small">
-        {{ article.source_name or "Unknown source" }}
-        · bookmarked {{ bookmark.created_at.strftime("%Y-%m-%d") }}
-        {% for cve_id in exploited.get(article.id, []) %}<span class="chip chip-danger">{{ cve_id }}</span>{% endfor %}
-      </p>
+      {% if exploited.get(article.id) %}
+        <div class="chips mb">
+          {% for cve_id in exploited[article.id] %}<span class="chip chip-cve chip-danger">{{ cve_id }}</span>{% endfor %}
+        </div>
+      {% endif %}
 
       <form method="post" action="{{ url_for('bookmarks.edit', bookmark_id=bookmark.id) }}" class="note-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="note-{{ bookmark.id }}" class="small muted">Note</label>
+        <label for="note-{{ bookmark.id }}" class="field-label">Note</label>
         <textarea id="note-{{ bookmark.id }}" name="note" maxlength="500" rows="2">{{ bookmark.note }}</textarea>
-        <button type="submit" class="button">Update note</button>
+        <div class="actions">
+          <button type="submit" class="btn btn-ghost btn-sm">Update note</button>
+        </div>
       </form>
       <form method="post" action="{{ url_for('bookmarks.delete', bookmark_id=bookmark.id) }}" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button type="submit" class="link-button">Remove bookmark</button>
+        <button type="submit" class="link-button link-danger small">Remove bookmark</button>
       </form>
     </article>
   {% endfor %}

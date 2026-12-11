@@ -1,16 +1,23 @@
 {% extends "base.html" %}
 {% from "_formhelpers.html" import render_field %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Register · Perception Check{% endblock %}
 
 {% block content %}
-  <h1>Create an account</h1>
-  <form method="post" class="card form" novalidate>
-    {{ form.hidden_tag() }}  {# includes the CSRF token #}
-    {{ render_field(form.username, autocomplete="username", autofocus=true) }}
-    {{ render_field(form.password, autocomplete="new-password") }}
-    {{ render_field(form.confirm, autocomplete="new-password") }}
-    {{ form.submit(class="button") }}
-  </form>
-  <p>Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+  <div class="auth-wrap">
+    <div class="card auth-card">
+      <span class="brand-mark">{{ icon("shield") }}</span>
+      <h1>Create your account</h1>
+      <p class="muted">Usernames use letters, numbers and underscores. Passwords need at least 8 characters.</p>
+      <form method="post" novalidate>
+        {{ form.hidden_tag() }}  {# includes the CSRF token #}
+        {{ render_field(form.username, autocomplete="username", autofocus=true) }}
+        {{ render_field(form.password, autocomplete="new-password") }}
+        {{ render_field(form.confirm, autocomplete="new-password") }}
+        {{ form.submit(class="btn btn-primary") }}
+      </form>
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+    </div>
+  </div>
 {% endblock %}

@@ -1,65 +1,79 @@
 {% extends "base.html" %}
 {% from "_formhelpers.html" import render_field %}
+{% from "_icons.html" import icon %}
 
 {% block title %}Topics · Perception Check{% endblock %}
 
 {% block content %}
-  <h1>Your topics</h1>
-  <p class="muted">Follow topics or vendors (for example <em>ransomware</em>, <em>microsoft</em>,
-     <em>cisco</em>). Your feed shows security news matching any of them.</p>
+  <div class="page-head">
+    <div>
+      <h1>Your topics</h1>
+      <p>Follow vendors or themes. Your feed shows security news matching any of them.</p>
+    </div>
+  </div>
 
-  <form method="post" class="card form">
-    {{ form.hidden_tag() }}
-    {# list="topic-suggestions" connects the field to the <datalist> below: the browser
-       shows matching suggestions as you type. You can still type any valid topic. #}
-    {{ render_field(form.name, placeholder="Start typing, e.g. palo alto", maxlength=40,
-                    list="topic-suggestions", autocomplete="off") }}
-    <datalist id="topic-suggestions">
-      {% for name in suggestions %}<option value="{{ name }}">{% endfor %}
-    </datalist>
-    {{ form.submit(class="button") }}
-  </form>
+  <div class="layout-split">
+    <div>
+      <form method="post" class="panel">
+        <h2 class="panel-title">{{ icon("tag") }} Follow a topic</h2>
+        {{ form.hidden_tag() }}
+        {# list="topic-suggestions" connects the field to the <datalist> below: the browser
+           shows matching suggestions as you type. You can still type any valid topic. #}
+        {{ render_field(form.name, placeholder="Start typing, e.g. palo alto", maxlength=40,
+                        list="topic-suggestions", autocomplete="off") }}
+        <datalist id="topic-suggestions">
+          {% for name in suggestions %}<option value="{{ name }}">{% endfor %}
+        </datalist>
+        {{ form.submit(class="btn btn-primary") }}
+      </form>
 
-  {% if starters and topics|length < max_topics %}
-    <section class="starters">
-      <h2>Popular topics to get started</h2>
-      <div class="starter-list">
-        {# Each button is its own small form that submits the same "follow" form above,
-           so it gets the same validation and CSRF protection. #}
-        {% for name in starters %}
-          <form method="post" action="{{ url_for('topics.index') }}" class="inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="name" value="{{ name }}">
-            <button type="submit" class="chip-button">+ {{ name }}</button>
-          </form>
-        {% endfor %}
-      </div>
-    </section>
-  {% endif %}
-
-  <h2>Following {{ topics|length }} of {{ max_topics }}</h2>
-  {% if topics %}
-    <ul class="topic-list">
-      {% for topic in topics %}
-        <li class="card topic-row">
-          <div>
-            <strong>{{ topic.name }}</strong>
-            <span class="muted">
-              {% if topic.last_fetched_at %}
-                · news updated {{ topic.last_fetched_at.strftime("%Y-%m-%d %H:%M") }} UTC
-              {% else %}
-                · waiting for first fetch
-              {% endif %}
-            </span>
+      {% if starters and topics|length < max_topics %}
+        <section class="panel mt">
+          <h2 class="panel-title">Popular topics to get started</h2>
+          <div class="starter-list">
+            {# Each button is its own small form that submits the same "follow" form above,
+               so it gets the same validation and CSRF protection. #}
+            {% for name in starters %}
+              <form method="post" action="{{ url_for('topics.index') }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="name" value="{{ name }}">
+                <button type="submit" class="chip-button">+ {{ name }}</button>
+              </form>
+            {% endfor %}
           </div>
-          <form method="post" action="{{ url_for('topics.unfollow', topic_id=topic.id) }}" class="inline-form">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="link-button">Unfollow</button>
-          </form>
-        </li>
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p>You aren't following anything yet.</p>
-  {% endif %}
+        </section>
+      {% endif %}
+    </div>
+
+    <section class="panel">
+      <h2 class="panel-title">Following {{ topics|length }} of {{ max_topics }}</h2>
+      {# The bar width is the only inline style: it is calculated from your topic count. #}
+      <div class="meter" aria-hidden="true"><span style="width: {{ (topics|length * 100 / max_topics)|round|int }}%"></span></div>
+      {% if topics %}
+        <ul class="topic-list">
+          {% for topic in topics %}
+            <li class="topic-row">
+              <div>
+                <a class="topic-name" href="{{ url_for('feed.index', topic=topic.id) }}">{{ topic.name }}</a>
+                <div class="muted small">
+                  {% if topic.last_fetched_at %}
+                    <span class="status-dot status-ok"></span>news updated
+                    <span title="{{ topic.last_fetched_at|utc }}">{{ topic.last_fetched_at|time_ago }}</span>
+                  {% else %}
+                    <span class="status-dot status-wait"></span>waiting for first fetch
+                  {% endif %}
+                </div>
+              </div>
+              <form method="post" action="{{ url_for('topics.unfollow', topic_id=topic.id) }}" class="inline-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-ghost btn-sm">Unfollow</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">You aren't following anything yet. Pick a popular topic or type your own.</p>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

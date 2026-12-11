@@ -12,7 +12,13 @@ from wtforms import SelectChoice
 from app.extensions import db
 from app.forms import FeedFilterForm
 from app.models import Article
-from app.services.queries import exploited_cves_for, feed_query, last_successful_fetch, own_topics_of
+from app.services.queries import (
+    count_rows,
+    exploited_cves_for,
+    feed_query,
+    last_successful_fetch,
+    own_topics_of,
+)
 
 bp = Blueprint("feed", __name__, url_prefix="/feed")
 
@@ -23,9 +29,10 @@ PER_PAGE = 25
 @login_required
 def index():
     form = FeedFilterForm(formdata=request.args)
+    topics = sorted(current_user.topics, key=lambda t: t.name)
     # Only the user's own topics can be picked; anything else fails validation.
     form.topic.choices = [SelectChoice(0, "All my topics")] + [
-        SelectChoice(topic.id, topic.name) for topic in sorted(current_user.topics, key=lambda t: t.name)
+        SelectChoice(topic.id, topic.name) for topic in topics
     ]
 
     if request.args and not form.validate():
@@ -45,6 +52,8 @@ def index():
     page = db.paginate(query, page=request.args.get("page", 1, type=int), per_page=PER_PAGE,
                        error_out=False)
     exploited = exploited_cves_for([article.id for article in page.items])
+    # For the summary tiles: how many of ALL matching articles (not just this page) are flagged.
+    exploited_total = count_rows(feed_query(current_user.id, **{**filters, "exploited_only": True}))
 
     # For pagination links: carry over only the known filter fields (not arbitrary
     # URL parameters, which url_for could treat specially, e.g. "_external").
@@ -59,5 +68,7 @@ def index():
         own_topics={article.id: own_topics_of(article, current_user) for article in page.items},
         filter_args=filter_args,
         last_fetch=last_successful_fetch(),
-        has_topics=bool(current_user.topics),
+        topics=topics,
+        active_topic_id=filters.get("topic_id"),
+        exploited_total=exploited_total,
     )

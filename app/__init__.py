@@ -45,8 +45,10 @@ def create_app(config_class=Config):
     app.register_blueprint(account_bp)
 
     from app.cli import register_cli
+    from app.filters import register_filters
 
     register_cli(app)
+    register_filters(app)
 
     from app.scheduler import init_scheduler
 
