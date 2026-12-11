@@ -10,7 +10,17 @@
   <header class="site-header">
     <a class="brand" href="{{ url_for('main.index') }}">Perception Check</a>
     <nav>
-      {% block nav %}{% endblock %}
+      {% if current_user.is_authenticated %}
+        <span class="muted">{{ current_user.username }}</span>
+        {# Logout is a POST with a CSRF token, not a plain link. #}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="link-button">Log out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.login') }}">Log in</a>
+        <a href="{{ url_for('auth.register') }}">Register</a>
+      {% endif %}
     </nav>
   </header>
 

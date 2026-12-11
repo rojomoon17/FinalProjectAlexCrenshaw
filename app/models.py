@@ -10,7 +10,10 @@ timezone type), created with utcnow() below.
 
 from datetime import datetime, timezone
 
-from app.extensions import db
+from flask_login import UserMixin
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from app.extensions import db, login_manager
 
 
 def utcnow():
@@ -41,7 +44,9 @@ article_topics = db.Table(
 # Users and what they follow
 # ---------------------------------------------------------------------------
 
-class User(db.Model):
+class User(UserMixin, db.Model):
+    """UserMixin adds what Flask-Login needs (is_authenticated, get_id, ...)."""
+
     __tablename__ = "users"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -54,8 +59,22 @@ class User(db.Model):
     topics = db.relationship("Topic", secondary=user_topics, back_populates="followers")
     bookmarks = db.relationship("Bookmark", back_populates="user", cascade="all, delete-orphan")
 
+    def set_password(self, password):
+        # Werkzeug salts and hashes the password (scrypt); the plain text is never stored.
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
     def __repr__(self):
         return f"<User {self.username}>"
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    """Flask-Login calls this on each request to turn the ID saved in the
+    session cookie back into a User (or None if that user no longer exists)."""
+    return db.session.get(User, int(user_id))
 
 
 class Topic(db.Model):

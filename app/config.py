@@ -21,6 +21,10 @@ def _env_bool(name, default):
 class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY")
 
+    # Session cookie: JavaScript can't read it (HttpOnly is Flask's default) and
+    # browsers won't send it on cross-site POSTs (SameSite) — extra CSRF defense.
+    SESSION_COOKIE_SAMESITE = "Lax"
+
     # A relative SQLite path is stored inside Flask's instance/ folder (git-ignored).
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///perception_check.db")
 

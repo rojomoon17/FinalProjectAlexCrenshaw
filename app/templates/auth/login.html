@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_formhelpers.html" import render_field %}
+
+{% block title %}Log in · Perception Check{% endblock %}
+
+{% block content %}
+  <h1>Log in</h1>
+  <form method="post" class="card form" novalidate>
+    {{ form.hidden_tag() }}  {# includes the CSRF token #}
+    {{ render_field(form.username, autocomplete="username", autofocus=true) }}
+    {{ render_field(form.password, autocomplete="current-password") }}
+    {{ form.submit(class="button") }}
+  </form>
+  <p>New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+{% endblock %}

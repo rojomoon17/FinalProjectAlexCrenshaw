@@ -9,7 +9,7 @@ import os
 from flask import Flask
 
 from app.config import Config
-from app.extensions import csrf, db
+from app.extensions import csrf, db, login_manager
 
 
 def create_app(config_class=Config):
@@ -25,10 +25,14 @@ def create_app(config_class=Config):
 
     db.init_app(app)
     csrf.init_app(app)
+    login_manager.init_app(app)
 
+    from app import models  # noqa: F401  (registers the user_loader with Flask-Login)
+    from app.routes.auth import bp as auth_bp
     from app.routes.main import bp as main_bp
 
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
 
     from app.cli import register_cli
 

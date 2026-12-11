@@ -49,6 +49,55 @@ a { color: var(--accent); }
 .flash-error { border-color: var(--danger); color: var(--danger); }
 .flash-success { border-color: #2e7d32; color: #2e7d32; }
 
+.muted { color: var(--muted); }
+
+.site-header nav { display: flex; align-items: center; gap: 1rem; }
+.site-header nav a { margin-left: 0; }
+
+.inline-form { display: inline; margin: 0; }
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.25rem;
+}
+
+.form { max-width: 380px; }
+
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+.field input {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+.field-error { color: var(--danger); margin: 0.25rem 0 0; font-size: 0.9rem; }
+
+.button {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 0.55rem 1rem;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 .site-footer {
   text-align: center;
   color: var(--muted);
