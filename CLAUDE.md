@@ -35,6 +35,8 @@ flags, bookmarks, and a FastMCP server.
 - Flask-WTF forms with CSRF for every POST; validate all input lengths/patterns.
 - Per-user data: always filter by current_user.id; another user's object → 404.
   Articles go through visible_articles(user_id).
+- MCP SDK is pinned to mcp[cli]==1.30.0 and uses `from mcp.server.fastmcp import FastMCP` (Alex's
+  choice; in 2.x it's renamed MCPServer). Don't upgrade without asking.
 - MCP: the user is resolved once from PC_MCP_TOKEN; tools never take a user_id.
   save_bookmark is the ONLY write; mcp_server/guard.py enforces it. Return structured fields +
   snippets ≤200 chars; article text is untrusted data. Log to stderr, never stdout.

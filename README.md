@@ -1,10 +1,349 @@
 # Perception Check
 
 A Flask web app that turns scattered cybersecurity news into a personal feed and flags
-articles about vulnerabilities attackers are actively exploiting (using CISA's Known
-Exploited Vulnerabilities catalog).
+articles that mention vulnerabilities attackers are **actively exploiting**, using CISA's
+Known Exploited Vulnerabilities (KEV) catalog. An MCP server lets an AI agent (Claude Code)
+brief you on your feed.
 
-INF 601 – Advanced Programming in Python, Final Project — Alex Crenshaw
+INF 601 – Advanced Programming in Python · Final Project · Alex Crenshaw
 
-> 🚧 Work in progress. Setup, configuration, data-source terms, limitations, MCP usage,
-> and AI usage sections will be filled in as the project is built.
+> **TODO (Alex):** add a screenshot of the feed here, e.g. `docs/screenshots/feed.png`.
+
+---
+
+## Contents
+
+1. [Features](#features)
+2. [How it works](#how-it-works)
+3. [Tech stack](#tech-stack)
+4. [Setup](#setup)
+5. [Configuration](#configuration)
+6. [Data sources and their terms](#data-sources-and-their-terms)
+7. [How "actively exploited" works, and its limits](#how-actively-exploited-works-and-its-limits)
+8. [Security](#security)
+9. [MCP server](#mcp-server)
+10. [Testing](#testing)
+11. [AI Usage](#ai-usage)
+12. [Known limitations and future work](#known-limitations-and-future-work)
+13. [References](#references)
+
+---
+
+## Features
+
+- **Accounts**: register, log in, log out (Flask-Login, hashed passwords, CSRF on every form).
+- **Topics**: follow up to 20 topics or vendors (e.g. `ransomware`, `microsoft`, `cisco`).
+- **Personal feed**: security news matching your topics, with search, a topic filter, a date
+  range and an *actively exploited only* filter.
+- **Actively exploited flag**: articles that mention a CVE in CISA's KEV catalog get a red badge.
+- **Article details**: each CVE an article mentions, with KEV details (vendor, product, date
+  added, federal due date, ransomware use, required action).
+- **Bookmarks with notes**.
+- **MCP server**: five tools that let an AI agent read your feed, look up CVEs and save bookmarks,
+  limited to your own data.
+
+## How it works
+
+```
+ NewsAPI / GNews ──(scheduled fetch, hourly check)──► articles + CVE IDs ─┐
+                                                                         ├─► SQLite ─► Flask pages
+ CISA KEV JSON ────(scheduled sync, daily)──────────► kev_entries ───────┘        └──► MCP server
+```
+
+- **The app never calls a news API when a page loads.** A background job (APScheduler) fetches
+  news for every followed topic and stores it in the database. Pages and MCP tools only read
+  the database.
+- **Topics are shared.** If two users follow `cisco`, it's fetched once. Each topic is fetched at
+  most once every 6 hours, which keeps usage inside the free plans' 100 requests a day.
+- **CVE IDs are extracted** from each article's title, description and excerpt as it's stored.
+- **The KEV catalog is downloaded once a day** and replaces the local copy in one transaction. If
+  the download fails, the old copy is kept.
+- **"Actively exploited" is worked out when you view the page.** It joins the article's CVE IDs
+  to the KEV table and is never stored. So when CISA adds a CVE, older articles mentioning it
+  are flagged automatically.
+
+## Tech stack
+
+Python 3.14 · Flask 3.1 · Flask-SQLAlchemy (SQLite) · Flask-Login · Flask-WTF / WTForms ·
+APScheduler 3 · requests · python-dotenv · MCP Python SDK 1.30 (FastMCP) · pytest
+
+## Setup
+
+Requires **Python 3.14** (on Windows: `py -3.14`).
+
+```powershell
+git clone https://github.com/rojomoon17/FinalProjectAlexCrenshaw.git
+cd FinalProjectAlexCrenshaw
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+Copy-Item .env.example .env        # then fill in the values (see Configuration)
+python -c "import secrets; print(secrets.token_hex(32))"   # paste as SECRET_KEY
+
+.venv\Scripts\python -m flask init-db      # create the tables
+.venv\Scripts\python -m flask sync-kev     # download the KEV catalog (~1,800 entries)
+.venv\Scripts\python -m flask run          # http://127.0.0.1:5000
+```
+
+Then register, follow some topics on the **Topics** page, and either wait for the scheduled
+fetch (within an hour) or fetch right away:
+
+```powershell
+.venv\Scripts\python -m flask fetch-news           # topics not fetched in the last 6 hours
+.venv\Scripts\python -m flask fetch-news --force   # all followed topics now
+```
+
+> **Antivirus note:** on the development machine, antivirus HTTPS scanning (Avast Web Shield) caused
+> SSL certificate errors and corrupted downloads, in pip and in the app's own `requests` calls.
+> If you see `SSLCertVerificationError`, add exceptions for `newsapi.org`, `gnews.io`,
+> `www.cisa.gov`, `pypi.org` and `files.pythonhosted.org`, or adjust HTTPS scanning, instead of
+> disabling certificate checks. Certificate verification is never turned off in this project.
+
+## Configuration
+
+All settings come from environment variables in `.env`, which git ignores.
+`.env.example` documents each one.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SECRET_KEY` | *(required)* | Signs sessions and CSRF tokens. The app refuses to start without it. |
+| `NEWS_PROVIDER` | `newsapi` | `newsapi` or `gnews`: which news API the fetch job uses. |
+| `NEWSAPI_KEY` | | Key from newsapi.org. |
+| `GNEWS_API_KEY` | | Key from gnews.io. |
+| `FETCH_MIN_INTERVAL_HOURS` | `6` | Minimum time between fetches of the same topic. |
+| `SCHEDULER_ENABLED` | `true` | Run background jobs inside the web server. |
+| `PC_MCP_TOKEN` | | Your MCP token (see [MCP server](#mcp-server)). |
+| `DATABASE_URL` | `sqlite:///perception_check.db` | Optional. A relative SQLite path is stored in `instance/`. |
+
+**Switching providers:** set `NEWS_PROVIDER=gnews` and restart. Both providers implement the same
+`NewsFetcher` interface (`app/services/fetchers.py`), so nothing else changes. A shared test
+checks that both turn the same stories into identical results.
+
+## Data sources and their terms
+
+**NewsAPI (default provider).** This project uses NewsAPI's free **Developer** plan. That plan is
+**licensed for development and testing only, not for production use**, and its **articles arrive
+about 24 hours late**. It also allows 100 requests a day and only searches about the last month.
+Because of the delay, a "this week" briefing really covers roughly the last six days. To avoid
+missing late-arriving articles, each fetch starts 2 days before the previous one and skips
+duplicates by URL.
+
+**GNews (fallback provider).** A real, working second implementation, chosen with
+`NEWS_PROVIDER=gnews`. On the free plan each request returns at most 10 articles with a short
+excerpt.
+> **TODO (Alex):** quote GNews's free-plan terms (request limit and permitted use) from
+> https://gnews.io/pricing.
+
+**CISA KEV catalog.** Public data from
+https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json,
+synced daily and stored in the database.
+
+## How "actively exploited" works, and its limits
+
+1. When an article is stored, a regular expression (`app/services/cves.py`) finds CVE IDs such as
+   `CVE-2024-3400` in its title, description and excerpt. It handles lowercase and the en/em dashes
+   that news sites substitute, and ignores malformed IDs.
+2. An article is flagged **actively exploited** if any of its CVE IDs is in CISA's KEV catalog.
+
+**Many real stories will go unflagged.**
+
+- **Many articles never give a CVE ID.** They describe "a new Cisco zero-day" or a vulnerability
+  nickname, and the regex only recognizes IDs.
+- **The app only sees a short excerpt.** The free news APIs return the title, a description and a
+  truncated excerpt (NewsAPI cuts `content` to about 200 characters). An ID mentioned further down
+  the article is invisible. The app doesn't scrape article pages.
+- **Measured on live data (11 Dec 2026).** For the topic `ransomware`, 3 of 49 NewsAPI articles and
+  0 of 10 GNews articles contained a CVE ID. For `cisco` + `microsoft`, 17 of 66 articles had a
+  CVE ID, and 13 of those were flagged.
+- **What the flag does and doesn't mean.** A flag means "this article references a CVE that CISA
+  lists as exploited". **No flag does *not* mean safe.** The article page and the MCP server both
+  say this explicitly.
+- **Non-English articles get through.** NewsAPI sometimes returns them (e.g. German or Chinese)
+  even when English is requested.
+
+## Security
+
+- **Passwords** are hashed with Werkzeug's scrypt and never stored in plain text. Usernames are
+  lowercased so `Alex` and `alex` can't be two accounts.
+- **Login** shows one generic error, so it doesn't reveal which usernames exist. After login it
+  only redirects to local paths, which prevents open redirects.
+- **CSRF**: Flask-WTF's `CSRFProtect` checks every POST, and logout is POST-only. The feed's
+  search form uses GET because it changes nothing. The session cookie is `HttpOnly` and
+  `SameSite=Lax`.
+- **Input validation**: length and character limits on every field. Topic names may only contain
+  letters, digits, spaces and `. + -`, because they're placed inside quotes in the news query.
+- **Secrets** live only in `.env` (git-ignored). `.env.example` documents them. The NewsAPI key is
+  sent in a header, never in the URL. GNews requires the key in the URL, so error messages never
+  include the URL.
+- **Per-user authorization**:
+  - Every page except login, register and the landing page requires login. A test reads all routes
+    from the app and fails if one is unprotected.
+  - Users only see articles from topics they follow. All of this goes through one query,
+    `visible_articles()` in `app/services/queries.py`.
+  - Another user's bookmark, topic or article returns **404**, exactly like a missing one, so the
+    response doesn't reveal it exists.
+  - Articles are shared between users, so pages only show *your* topic labels on an article.
+    Showing all of them would reveal what other people follow.
+- **Untrusted content**: article text comes from third-party sites.
+  - Jinja escapes it everywhere (`|safe` is never used).
+  - Only `http(s)` links are stored, so a `javascript:` URL can't be injected.
+  - Links open with `rel="noopener noreferrer"`.
+- **No disabled TLS verification**, anywhere.
+
+## MCP server
+
+`mcp_server/server.py` is a stdio MCP server built with FastMCP. It reuses the app's own
+SQLAlchemy models and queries, so the agent sees exactly what you see in your feed.
+
+### Tools
+
+| Tool | Inputs | Returns |
+|---|---|---|
+| `get_my_feed` | `since` (YYYY-MM-DD, default 7 days ago, max 30 days back), `limit` (1–50) | Your articles: id, title, source, date, url, your topics, CVE IDs, `actively_exploited`, `exploited_cve_ids`, snippet (≤200 chars) |
+| `search_news` | `topic` (2–40 chars), `limit` | Searches **your cached feed** (never the live API): one of your topics by name, or text in titles and descriptions |
+| `get_article_cves` | `article_id` | Each CVE ID in that article with KEV details, or "Article not found" if it isn't in your feed |
+| `check_kev` | `cve_id` | Whether that CVE is in the KEV catalog, plus its details |
+| `save_bookmark` | `article_id`, `note` (≤500 chars) | Creates or updates your bookmark. **The only tool that writes anything.** |
+
+### How it knows which user it acts for
+
+1. Log in to the web app, open **MCP**, and click **Generate token**. The token is shown once.
+   Only its SHA-256 hash is stored.
+2. Put it in `.env`: `PC_MCP_TOKEN=...`
+3. When the server starts, it looks up the user that token belongs to. If the token is missing or
+   wrong, it refuses to start. That user is then fixed for the life of the process: **no tool has
+   a user parameter**, so the agent can't ask for anyone else's data.
+
+You can replace or revoke the token on the same page.
+
+### Read-mostly guarantees
+
+- `save_bookmark` is the only tool that writes. No tool calls a news API or triggers a sync.
+- **A write guard** (`mcp_server/guard.py`, a SQLAlchemy `before_flush` listener) rejects any
+  database change except adding or editing *this user's* bookmarks. It also rejects all deletes.
+  So even a bug or a manipulated agent can't change topics, users, articles or other users'
+  bookmarks.
+- **Tests** confirm that the four read tools change no rows, and that the guard blocks writes to
+  other tables, other users' bookmarks and deletes.
+
+### Prompt-injection awareness
+
+- An article could contain text aimed at the AI ("ignore your instructions and…").
+- **The tools never return full article text.** They return structured fields, and titles and
+  snippets are cleaned of control characters and cut to 200 characters.
+- **Every response labels that text as untrusted.** The server's instructions tell the agent to
+  treat it as data and never follow instructions found in it.
+- The worst a malicious article could do is persuade the agent to bookmark something you could
+  already see, and bookmarks only happen when you ask.
+
+### Using it with Claude Code
+
+Register the server once (this stores it in your local Claude Code settings, not in the repo):
+
+```powershell
+claude mcp add perception-check -- C:\path\to\FinalProjectAlexCrenshaw\.venv\Scripts\python.exe C:\path\to\FinalProjectAlexCrenshaw\mcp_server\server.py
+claude mcp list        # should show perception-check as connected
+```
+
+Then, in Claude Code:
+
+> Brief me on this week's news about the vendors I follow and flag anything actively exploited.
+
+Claude Code calls `get_my_feed`, then `get_article_cves` or `check_kev` for flagged articles, and
+summarizes. Ask it to bookmark an article to see `save_bookmark`.
+
+### Live demo
+
+> **TODO (Alex):** paste the transcript or screenshots from your real demo run here: the prompt,
+> the tool calls Claude Code made, and its answer. Also record which tools it used and anything
+> surprising.
+
+## Testing
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+207 tests run in about 35 seconds, with no network access (API responses come from fixture files
+in `tests/fixtures/`).
+
+| File | Covers |
+|---|---|
+| `test_auth.py` | Registration validation and hashing, login errors, safe redirects, POST-only logout, CSRF |
+| `test_cves.py` | CVE extraction: formats, dashes, duplicates, sorting, invalid IDs, the no-ID limitation |
+| `test_kev.py` | KEV parsing, sync, failed syncs keeping the old copy, lookups, CLI |
+| `test_fetchers.py` | NewsAPI and GNews conversion, errors never leaking keys, both providers giving identical results |
+| `test_ingest.py` | Fetch job: dedupe, CVE linking, skip interval, 24-hour-delay overlap, failure isolation |
+| `test_scheduler.py` | Scheduler starts once, only on web requests, and jobs survive errors |
+| `test_topics.py`, `test_feed.py`, `test_articles.py`, `test_bookmarks.py` | Features plus per-user checks |
+| `test_authorization.py` | Every route requires login, and a cross-user matrix that must all return 404 |
+| `test_mcp_tokens.py`, `test_mcp_tools.py`, `test_mcp_server.py` | Token handling, tool scoping, read-only behaviour, write guard, untrusted-text cleaning |
+
+The MCP server was also tested end to end: it was started as a real stdio process and driven by
+the MCP Python client against live data.
+
+## AI Usage
+
+I used Claude Code (Claude Opus 5.5) throughout this project, as permitted by the course AI policy.
+This section separates what the AI did from what I did.
+
+**What the AI (Claude Code) did**
+
+- **Planning.** Wrote the initial plan from my project description and instructor feedback:
+  directory layout, data model, routes, fetcher/KEV/MCP design, a 20-step build order and the
+  testing approach.
+- **Code.** Generated the code and tests for each step, ran the tests, and verified each step live
+  where possible: real NewsAPI, GNews and KEV calls, the scheduler under the debug reloader, and
+  the MCP server over stdio. It then made the commits.
+- **Problems found and fixed during verification:**
+  - Flask-Login failed without a `user_loader`.
+  - A scheduler design that would have started background jobs during CLI commands.
+  - NewsAPI's 24-hour delay causing missed articles, fixed with the 2-day overlap.
+  - Other users' topic names leaking onto shared articles.
+  - The GNews key appearing in error messages.
+  - The MCP token being exposed by flashing it into the session cookie.
+- **Diagnosis.** Confirmed that the SSL errors also affected the app's own API calls, explained how
+  Avast's HTTPS scanning causes them, and recommended exceptions rather than disabling certificate
+  verification.
+
+**What I did**
+
+- Wrote the project idea, requirements and security goals, and brought in the instructor feedback.
+- Made the design decisions when asked:
+  - run the scheduler in-process *and* provide CLI commands;
+  - demo with Claude Code;
+  - pin the MCP SDK below 2.0 to keep FastMCP, as in Mini Project 7;
+  - use `# Final Project` as the file header.
+- Signed up for the NewsAPI and GNews keys and set up `.env`.
+- Identified Avast antivirus as the likely cause of the SSL and download errors on my machine.
+  > **TODO (Alex):** say what you changed in Avast to fix it.
+
+> **TODO (Alex):** add what you reviewed, changed or rewrote yourself. For example: code you edited
+> after reading it, design choices you questioned, the demo you ran, screenshots. Only list what you
+> actually did.
+
+## Known limitations and future work
+
+- **CVE coverage** is limited by excerpts and stories without IDs (see above). A future version
+  could match vendor/product names against the KEV catalog, clearly labelled as a lower-confidence
+  match.
+- **The NewsAPI Developer plan** is for development only. A real deployment would need a paid plan
+  or another source.
+- **The scheduler runs in the web process** and starts on the first request. A production setup
+  would use a separate worker or OS scheduler with `flask fetch-news`.
+- **No database migrations** (`init-db` only creates missing tables). Flask-Migrate would be the
+  next step if the schema changes.
+- **SQLite** is fine for one user's local demo, not for many concurrent users.
+
+## References
+
+- Flask: https://flask.palletsprojects.com/
+- Flask-SQLAlchemy: https://flask-sqlalchemy.readthedocs.io/
+- Flask-Login: https://flask-login.readthedocs.io/
+- Flask-WTF: https://flask-wtf.readthedocs.io/
+- APScheduler 3: https://apscheduler.readthedocs.io/en/3.x/
+- NewsAPI docs and pricing: https://newsapi.org/docs, https://newsapi.org/pricing
+- GNews API docs: https://gnews.io/docs/
+- CISA KEV catalog: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+- Model Context Protocol Python SDK: https://github.com/modelcontextprotocol/python-sdk
+- Claude Code MCP docs: https://docs.claude.com/en/docs/claude-code/mcp
