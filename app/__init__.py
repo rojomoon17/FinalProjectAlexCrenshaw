@@ -1,0 +1,33 @@
+# INF601 - Advanced Programming in Python
+# Alex Crenshaw
+# Final Project
+
+"""Application factory. `flask run` finds create_app() here automatically."""
+
+import os
+
+from flask import Flask
+
+from app.config import Config
+from app.extensions import csrf, db
+
+
+def create_app(config_class=Config):
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    # Fail closed: without a secret key, sessions and CSRF tokens aren't safe.
+    if not app.config.get("SECRET_KEY"):
+        raise RuntimeError("SECRET_KEY is not set. Copy .env.example to .env and fill it in.")
+
+    # The SQLite database lives in instance/, so make sure that folder exists.
+    os.makedirs(app.instance_path, exist_ok=True)
+
+    db.init_app(app)
+    csrf.init_app(app)
+
+    from app.routes.main import bp as main_bp
+
+    app.register_blueprint(main_bp)
+
+    return app

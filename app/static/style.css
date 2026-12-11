@@ -1,0 +1,57 @@
+/* Perception Check — small hand-written stylesheet (no CSS framework). */
+
+:root {
+  --bg: #f6f7f9;
+  --text: #1d2330;
+  --muted: #5b6475;
+  --accent: #1f5fbf;
+  --danger: #b3261e;
+  --border: #d9dde5;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+a { color: var(--accent); }
+
+.site-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+
+.brand { font-weight: 700; text-decoration: none; color: var(--text); }
+
+.site-header nav a { margin-left: 1rem; }
+
+.container { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+
+.hero h1 { margin-bottom: 0.25rem; }
+.hero p { color: var(--muted); max-width: 60ch; }
+
+.flash {
+  padding: 0.6rem 0.9rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+.flash-error { border-color: var(--danger); color: var(--danger); }
+.flash-success { border-color: #2e7d32; color: #2e7d32; }
+
+.site-footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  padding: 2rem 1rem;
+}
