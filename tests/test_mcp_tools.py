@@ -180,6 +180,49 @@ def test_save_bookmark_rejects_other_users_article_and_long_note(alice, bob):
     assert db.session.query(Bookmark).count() == 0
 
 
+# --- get_my_bookmarks -------------------------------------------------------------
+
+def test_bookmarks_returns_only_this_users_with_notes(alice, bob):
+    add_kev("CVE-2023-20198")
+    flagged = add_article("https://x/1", "Flagged", topics=["cisco"], cves=["CVE-2023-20198"])
+    plain = add_article("https://x/2", "Plain", topics=["cisco"])
+    bobs = add_article("https://x/3", "Bob's", topics=["microsoft"])
+    save_bookmark_service(alice.id, flagged.id, "patch this")
+    save_bookmark_service(alice.id, plain.id)
+    save_bookmark_service(bob.id, bobs.id, "bob's secret note")
+
+    result = tools.get_my_bookmarks(alice.id)
+
+    assert result["count"] == 2
+    assert [b["title"] for b in result["bookmarks"]] == ["Plain", "Flagged"]  # newest first
+    first_saved = result["bookmarks"][1]
+    assert first_saved["note"] == "patch this"  # control characters cleaned
+    assert first_saved["actively_exploited"] is True
+    assert first_saved["exploited_cve_ids"] == ["CVE-2023-20198"]
+    assert "bob" not in str(result)
+    assert "untrusted" in result["note"]
+
+
+def test_bookmarks_survive_unfollowing_the_topic(alice):
+    article = add_article("https://x/1", "Kept", topics=["cisco"])
+    save_bookmark_service(alice.id, article.id)
+    alice.topics.clear()
+    db.session.commit()
+
+    bookmark = tools.get_my_bookmarks(alice.id)["bookmarks"][0]
+
+    assert bookmark["title"] == "Kept"
+    assert bookmark["topics"] == []
+
+
+def test_bookmarks_limit(alice):
+    for i in range(3):
+        save_bookmark_service(alice.id, add_article(f"https://x/{i}", topics=["cisco"]).id)
+    assert tools.get_my_bookmarks(alice.id, 2)["count"] == 2
+    with pytest.raises(ToolError, match="whole number"):
+        tools.get_my_bookmarks(alice.id, "lots")
+
+
 # --- Read-only guarantees -------------------------------------------------------
 
 def test_read_tools_change_nothing(alice):
@@ -191,6 +234,7 @@ def test_read_tools_change_nothing(alice):
     tools.search_news(alice.id, "cisco")
     tools.get_article_cves(alice.id, article.id)
     tools.check_kev("CVE-2023-20198")
+    tools.get_my_bookmarks(alice.id)
 
     assert row_counts() == before
     assert not db.session.new and not db.session.dirty and not db.session.deleted

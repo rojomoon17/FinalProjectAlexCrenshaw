@@ -45,10 +45,12 @@ INF 601 – Advanced Programming in Python · Final Project · Alex Crenshaw
   with filters, your topics and a data-freshness note, plus summary counts above the articles.
   Red is used only for *actively exploited*. Times show as "3h ago", with the exact UTC time
   on hover.
-- **MCP server**: five tools that let an AI agent read your feed, look up CVEs and save bookmarks,
+- **MCP server**: six tools that let an AI agent read your feed and bookmarks, look up CVEs and save bookmarks,
   limited to your own data.
 - **"Roll a perception check"**: a Claude Code skill (and a matching MCP prompt) that turns your
   feed into a briefing explaining the actively exploited vulnerabilities.
+- **"Roll a history check"**: a second skill and prompt that summarize your bookmarks and
+  recommend which to read first.
 
 ## How it works
 
@@ -211,6 +213,7 @@ SQLAlchemy models and queries, so the agent sees exactly what you see in your fe
 | `search_news` | `topic` (2–40 chars), `limit` | Searches **your cached feed** (never the live API): one of your topics by name, or text in titles and descriptions |
 | `get_article_cves` | `article_id` | Each CVE ID in that article with KEV details, or "Article not found" if it isn't in your feed |
 | `check_kev` | `cve_id` | Whether that CVE is in the KEV catalog, plus its details |
+| `get_my_bookmarks` | `limit` (1–50, default 50) | Your bookmarks, newest first: bookmark id, date bookmarked, your note, plus the same article fields as `get_my_feed`. Includes bookmarks on articles from topics you've since unfollowed, like the web page |
 | `save_bookmark` | `article_id`, `note` (≤500 chars) | Creates or updates your bookmark. **The only tool that writes anything.** |
 
 ### How it knows which user it acts for
@@ -231,7 +234,7 @@ You can replace or revoke the token on the same page.
   database change except adding or editing *this user's* bookmarks. It also rejects all deletes.
   So even a bug or a manipulated agent can't change topics, users, articles or other users'
   bookmarks.
-- **Tests** confirm that the four read tools change no rows, and that the guard blocks writes to
+- **Tests** confirm that the five read tools change no rows, and that the guard blocks writes to
   other tables, other users' bookmarks and deletes.
 
 ### Prompt-injection awareness
@@ -262,24 +265,39 @@ Then, in Claude Code:
 Claude Code calls `get_my_feed`, then `get_article_cves` or `check_kev` for flagged articles, and
 summarizes. Ask it to bookmark an article to see `save_bookmark`.
 
-### "Roll a perception check"
+### "Roll a perception check" and "Roll a history check"
 
-The repo ships a standard briefing in two forms. Both ask for the same format: a count of actively
+The repo ships two standard requests, each in two forms (a Claude Code skill and an MCP prompt):
+
+| Say | Skill | MCP prompt | What you get |
+|---|---|---|---|
+| *"Roll a perception check"* | `perception-check` | `perception_check` (optional `days`, 1–30, default 7) | A briefing on your feed that explains each actively exploited vulnerability |
+| *"Roll a history check"* | `history-check` | `history_check` | A summary of your bookmarks and a recommended reading order |
+
+**Perception check.** A standard briefing format: a count of actively
 exploited vulnerabilities, then one entry per CVE explaining what it is, ransomware use, CISA's fix
 deadline and the required action, then other notable stories and a coverage note.
 
-- **Claude Code skill** (`.claude/skills/perception-check/SKILL.md`). Just say *"Roll a perception
-  check"* (or *"perception check for this month"*). It works automatically inside this project
-  folder. To use it from any folder, copy it to your personal skills:
-  ```powershell
-  Copy-Item -Recurse .claude\skills\perception-check $HOME\.claude\skills\
-  ```
-  The skill pre-approves only the four read tools, so Claude still asks before bookmarking.
-- **MCP prompt** `perception_check` (`mcp_server/briefing.py`), for any MCP app that supports
-  prompts. In Claude Code it appears as `/mcp__perception-check__perception_check`, with an
-  optional `days` argument (1–30, default 7).
+You can also name a period: *"perception check for this month"*.
 
-If you change the briefing format, change both files.
+**History check.** Calls `get_my_bookmarks`, looks up each exploited CVE with `check_kev`, and
+ranks the bookmarks: actively exploited first (ransomware use or a close or past CISA deadline
+first), then bookmarks whose note shows you meant to act, then others citing CVEs, then the rest.
+It lists the top 3 to read first with reasons, one line for each of the others, and any patterns
+or stale bookmarks. It says that its summaries only use titles and snippets, not full articles.
+
+**Using them.**
+- **Skills** (`.claude/skills/<name>/SKILL.md`) work automatically inside this project folder.
+  To use them from any folder, copy them to your personal skills:
+  ```powershell
+  Copy-Item -Recurse .claude\skills\perception-check, .claude\skills\history-check $HOME\.claude\skills\
+  ```
+  Each skill pre-approves only the read tools it needs, so Claude still asks before bookmarking.
+- **MCP prompts** (`mcp_server/briefing.py`) work in any MCP app that supports prompts. In Claude
+  Code they appear as `/mcp__perception-check__perception_check` and
+  `/mcp__perception-check__history_check`.
+
+If you change a format, change both the skill and the prompt.
 
 ### Live demo
 
@@ -293,7 +311,7 @@ If you change the briefing format, change both files.
 .venv\Scripts\python -m pytest
 ```
 
-231 tests run in under a minute, with no network access (API responses come from fixture files
+236 tests run in under a minute, with no network access (API responses come from fixture files
 in `tests/fixtures/`).
 
 | File | Covers |
@@ -308,7 +326,7 @@ in `tests/fixtures/`).
 | `test_suggestions.py` | Topic suggestions and starter buttons, never showing other users' topics |
 | `test_filters.py` | The relative-time and UTC template filters |
 | `test_authorization.py` | Every route requires login, and a cross-user matrix that must all return 404 |
-| `test_briefing.py` | The perception-check prompt (period, day limits, registered on the server) and the skill file |
+| `test_briefing.py` | The perception-check and history-check prompts (period, day limits, registered on the server) and both skill files |
 | `test_mcp_tokens.py`, `test_mcp_tools.py`, `test_mcp_server.py` | Token handling, tool scoping, read-only behaviour, write guard, untrusted-text cleaning |
 
 The MCP server was also tested end to end: it was started as a real stdio process and driven by
@@ -337,8 +355,8 @@ This section separates what the AI did from what I did.
 - **Later features.** Built the topic suggestions (type-ahead list and starter buttons) and the
   dark interface redesign, then checked every page by rendering it with sample data and taking
   headless-browser screenshots.
-- **Perception-check briefing.** Wrote the Claude Code skill, the matching MCP prompt and their
-  tests.
+- **Perception-check and history-check.** Wrote both Claude Code skills, the matching MCP prompts,
+  the `get_my_bookmarks` tool the history check needs, and their tests.
 - **Diagnosis.** Confirmed that the SSL errors also affected the app's own API calls, explained how
   Avast's HTTPS scanning causes them, and recommended exceptions rather than disabling certificate
   verification.
@@ -356,6 +374,7 @@ This section separates what the AI did from what I did.
 - Asked for the MCP page's setup text to be made generic rather than specific to my machine.
 - Came up with the "Roll a perception check" briefing idea and asked for it as both a personal
   skill and one that ships with the repo.
+- Came up with "Roll a history check" to summarize my bookmarks and recommend what to read first.
 - Signed up for the NewsAPI and GNews keys and set up `.env`.
 - Identified Avast antivirus as the likely cause of the SSL and download errors on my machine.
   > **TODO (Alex):** say what you changed in Avast to fix it.

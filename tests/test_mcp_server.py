@@ -17,7 +17,8 @@ from mcp_server import server
 from mcp_server.guard import WriteNotAllowed, install_write_guard
 from tests.conftest import add_article, follow_topic
 
-EXPECTED_TOOLS = {"get_my_feed", "search_news", "get_article_cves", "check_kev", "save_bookmark"}
+EXPECTED_TOOLS = {"get_my_feed", "search_news", "get_article_cves", "check_kev",
+                  "get_my_bookmarks", "save_bookmark"}
 
 
 @pytest.fixture
@@ -38,7 +39,7 @@ def call(mcp, name, arguments):
     return json.loads(content[0].text)
 
 
-def test_exactly_the_five_planned_tools(alice):
+def test_exactly_the_planned_tools(alice):
     assert {tool.name for tool in list_tools(server.build_server(alice.id))} == EXPECTED_TOOLS
 
 

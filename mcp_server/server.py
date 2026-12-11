@@ -38,7 +38,7 @@ from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.services.mcp_tokens import find_user_by_token  # noqa: E402
 from mcp_server import tools  # noqa: E402
-from mcp_server.briefing import DEFAULT_DAYS, briefing_prompt  # noqa: E402
+from mcp_server.briefing import DEFAULT_DAYS, briefing_prompt, history_prompt  # noqa: E402
 from mcp_server.guard import install_write_guard  # noqa: E402
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
@@ -88,8 +88,8 @@ def _call(function, *args):
 
 
 def build_server(user_id):
-    """Create the FastMCP server with its five tools (all bound to `user_id`) and
-    its one prompt."""
+    """Create the FastMCP server with its six tools (all bound to `user_id`) and
+    its two prompts."""
     mcp = FastMCP("perception-check", instructions=INSTRUCTIONS)
 
     @mcp.tool()
@@ -123,6 +123,13 @@ def build_server(user_id):
         return _call(tools.check_kev, cve_id)
 
     @mcp.tool()
+    def get_my_bookmarks(limit: int = 50) -> dict:
+        """The user's bookmarks, newest first (limit 1-50, default 50). Each has
+        bookmark_id, bookmarked_at, the user's own note, and the same article fields as
+        get_my_feed (title, source, url, cve_ids, actively_exploited, snippet...)."""
+        return _call(tools.get_my_bookmarks, user_id, limit)
+
+    @mcp.tool()
     def save_bookmark(article_id: int, note: str = "") -> dict:
         """Bookmark one of the user's articles with an optional note (max 500 characters).
         Saving an already-bookmarked article updates its note. This is the only tool
@@ -134,6 +141,12 @@ def build_server(user_id):
         """Roll a perception check: a briefing on your feed that explains the actively
         exploited vulnerabilities. days: how far back to look (1-30, default 7)."""
         return briefing_prompt(days)
+
+    @mcp.prompt()
+    def history_check() -> str:
+        """Roll a history check: summarize your bookmarked articles and recommend
+        which to read first."""
+        return history_prompt()
 
     return mcp
 

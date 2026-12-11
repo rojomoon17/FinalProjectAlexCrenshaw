@@ -51,7 +51,8 @@
         <li>Generate a token and copy it somewhere safe.</li>
         <li>Connect the Perception Check MCP server to your AI agent (for example Claude Code)
             and give it your token as <code>PC_MCP_TOKEN</code>.</li>
-        <li>Ask: <em>“Brief me on this week's news about the vendors I follow and flag anything actively exploited.”</em></li>
+        <li>Ask: <em>“Roll a perception check”</em> for a briefing on your feed, or
+            <em>“Roll a history check”</em> to review your bookmarks.</li>
       </ol>
     </section>
 
@@ -62,6 +63,7 @@
         <li><code>search_news</code> — search your cached feed</li>
         <li><code>get_article_cves</code> — CVEs in an article, with KEV details</li>
         <li><code>check_kev</code> — look up one CVE in the KEV catalog</li>
+        <li><code>get_my_bookmarks</code> — read your bookmarks and notes</li>
         <li><code>save_bookmark</code> — the only tool that changes anything</li>
       </ul>
       <p class="muted small mt">It only ever sees <strong>your</strong> data,

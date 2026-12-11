@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 
 from app.extensions import db
 from app.models import Article, User, utcnow
-from app.services.bookmarks import BookmarkError, save_bookmark as save_bookmark_service
+from app.services.bookmarks import BookmarkError, bookmarks_of, save_bookmark as save_bookmark_service
 from app.services.kev import kev_matches, lookup_kev
 from app.services.queries import exploited_cves_for, feed_query, get_visible_article, own_topics_of
 
@@ -187,6 +187,28 @@ def check_kev(cve_id):
     if entry:
         result.update(_kev_fields(entry))
     return result
+
+
+def get_my_bookmarks(user_id, limit=MAX_LIMIT):
+    """The user's bookmarks, newest first: each article's summary plus the user's
+    own note. Includes bookmarks on articles that have since left the feed (for
+    example after unfollowing a topic), just like the web page does."""
+    user = _user(user_id)
+    bookmarks = bookmarks_of(user.id, _limit(limit))
+    exploited = exploited_cves_for([bookmark.article_id for bookmark in bookmarks])
+    return {
+        "count": len(bookmarks),
+        "bookmarks": [
+            {
+                "bookmark_id": bookmark.id,
+                "bookmarked_at": bookmark.created_at.isoformat() + "Z",
+                "note": clean_text(bookmark.note, 500),
+                **_article_summary(bookmark.article, user, exploited),
+            }
+            for bookmark in bookmarks
+        ],
+        "note": "note is the user's own text. " + UNTRUSTED_NOTE,
+    }
 
 
 def save_bookmark(user_id, article_id, note=""):

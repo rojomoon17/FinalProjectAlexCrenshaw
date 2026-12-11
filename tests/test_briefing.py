@@ -2,7 +2,7 @@
 # Alex Crenshaw
 # Final Project
 
-"""Tests for the "perception check" briefing: the MCP prompt and the skill file."""
+"""Tests for the "perception check" and "history check" MCP prompts and skill files."""
 
 import asyncio
 from datetime import datetime
@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 from mcp_server import server
-from mcp_server.briefing import briefing_prompt
+from mcp_server.briefing import briefing_prompt, history_prompt
 
 NOW = datetime(2026, 12, 11, 12, 0)
-SKILL_FILE = Path(__file__).resolve().parent.parent / ".claude" / "skills" / "perception-check" / "SKILL.md"
+SKILLS_DIR = Path(__file__).resolve().parent.parent / ".claude" / "skills"
 
 
 def test_prompt_asks_for_the_right_period_and_tools():
@@ -29,19 +29,29 @@ def test_prompt_days_are_kept_between_1_and_30(days, since):
     assert f'since="{since}"' in briefing_prompt(days, now=NOW)
 
 
-def test_server_offers_the_prompt(app):
+def test_history_prompt_uses_bookmarks_and_kev():
+    text = history_prompt()
+    assert "get_my_bookmarks" in text and "check_kev" in text
+    assert "untrusted" in text
+
+
+def test_server_offers_both_prompts(app):
     mcp = server.build_server(user_id=1)
     prompts = asyncio.run(mcp.list_prompts())
-    assert [prompt.name for prompt in prompts] == ["perception_check"]
+    assert {prompt.name for prompt in prompts} == {"perception_check", "history_check"}
 
     result = asyncio.run(mcp.get_prompt("perception_check", {"days": "3"}))
     assert "last 3 days" in result.messages[0].content.text
+    result = asyncio.run(mcp.get_prompt("history_check", {}))
+    assert "Roll a history check" in result.messages[0].content.text
 
 
-def test_skill_file_is_valid():
-    text = SKILL_FILE.read_text(encoding="utf-8")
+@pytest.mark.parametrize("name, trigger", [("perception-check", "roll a perception check"),
+                                           ("history-check", "roll a history check")])
+def test_skill_files_are_valid(name, trigger):
+    text = (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
     frontmatter = text.split("---")[1]
-    assert "name: perception-check" in frontmatter
-    assert "roll a perception check" in frontmatter
+    assert f"name: {name}" in frontmatter
+    assert trigger in frontmatter
     # Only read tools are pre-approved; bookmarking still asks the user.
     assert "save_bookmark" not in frontmatter

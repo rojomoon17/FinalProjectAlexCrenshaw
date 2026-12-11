@@ -7,12 +7,9 @@ someone else's bookmark gets the same 404 as one that doesn't exist."""
 
 from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
-from sqlalchemy.orm import selectinload
-
 from app.extensions import db
 from app.forms import BookmarkForm
-from app.models import Bookmark
-from app.services.bookmarks import BookmarkError, get_own_bookmark, save_bookmark
+from app.services.bookmarks import BookmarkError, bookmarks_of, get_own_bookmark, save_bookmark
 from app.services.queries import exploited_cves_for
 
 bp = Blueprint("bookmarks", __name__, url_prefix="/bookmarks")
@@ -21,12 +18,7 @@ bp = Blueprint("bookmarks", __name__, url_prefix="/bookmarks")
 @bp.route("/")
 @login_required
 def index():
-    bookmarks = db.session.scalars(
-        db.select(Bookmark)
-        .filter_by(user_id=current_user.id)
-        .options(selectinload(Bookmark.article))
-        .order_by(Bookmark.created_at.desc())
-    ).all()
+    bookmarks = bookmarks_of(current_user.id)
     exploited = exploited_cves_for([b.article_id for b in bookmarks])
     return render_template("bookmarks.html", bookmarks=bookmarks, exploited=exploited,
                            form=BookmarkForm())

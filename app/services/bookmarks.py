@@ -2,8 +2,10 @@
 # Alex Crenshaw
 # Final Project
 
-"""Saving bookmarks. Used by the web pages AND the MCP save_bookmark tool, so
-both follow exactly the same rules."""
+"""Saving and listing bookmarks. Used by the web pages AND the MCP tools
+(save_bookmark, get_my_bookmarks), so both follow exactly the same rules."""
+
+from sqlalchemy.orm import selectinload
 
 from app.extensions import db
 from app.models import Bookmark
@@ -40,6 +42,19 @@ def save_bookmark(user_id, article_id, note=""):
     bookmark.note = note
     db.session.commit()
     return bookmark, created
+
+
+def bookmarks_of(user_id, limit=None):
+    """This user's bookmarks, newest first, with their articles loaded."""
+    query = (
+        db.select(Bookmark)
+        .filter_by(user_id=user_id)
+        .options(selectinload(Bookmark.article))
+        .order_by(Bookmark.created_at.desc(), Bookmark.id.desc())
+    )
+    if limit:
+        query = query.limit(limit)
+    return db.session.scalars(query).all()
 
 
 def get_own_bookmark(user_id, bookmark_id):
