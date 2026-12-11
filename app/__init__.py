@@ -30,4 +30,8 @@ def create_app(config_class=Config):
 
     app.register_blueprint(main_bp)
 
+    from app.cli import register_cli
+
+    register_cli(app)
+
     return app
