@@ -1,0 +1,38 @@
+{
+  "totalArticles": 3,
+  "articles": [
+    {
+      "id": "test1",
+      "title": "Attackers exploit PAN-OS flaw CVE-2024-3400",
+      "description": "TEST FIXTURE. Palo Alto Networks warns of active exploitation.",
+      "content": "Sample excerpt mentioning CVE-2024-3400 and CVE-2099-0001… [1234 chars]",
+      "url": "https://news.example.com/panos-cve-2024-3400",
+      "image": null,
+      "publishedAt": "2024-04-12T14:30:00Z",
+      "lang": "en",
+      "source": {"id": "src1", "name": "Example Security News", "url": "https://news.example.com", "country": "us"}
+    },
+    {
+      "id": "test2",
+      "title": "New ransomware group targets hospitals",
+      "description": "TEST FIXTURE. No CVE ID in this one.",
+      "content": null,
+      "url": "https://tech.example.org/ransomware-hospitals",
+      "image": null,
+      "publishedAt": "2024-04-13T08:00:00Z",
+      "lang": "en",
+      "source": {"id": "src2", "name": "Example Tech Daily", "url": "https://tech.example.org", "country": "us"}
+    },
+    {
+      "id": "test3",
+      "title": "Article with a dangerous link",
+      "description": "TEST FIXTURE. Should be dropped.",
+      "content": "x",
+      "url": "javascript:alert(1)",
+      "image": null,
+      "publishedAt": "2024-04-13T09:00:00Z",
+      "lang": "en",
+      "source": {"id": "src3", "name": "Bad Link Site", "url": "https://bad.example", "country": "us"}
+    }
+  ]
+}

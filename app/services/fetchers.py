@@ -70,6 +70,35 @@ def clean(value, max_length):
     return (value or "").strip()[:max_length]
 
 
+def convert_articles(items):
+    """Turn a provider's list of article JSON objects into FetchedArticles.
+
+    NewsAPI and GNews happen to use the same field names for everything we need
+    (title, url, description, content, publishedAt, source.name), so one function
+    handles both. Unusable articles are skipped.
+    """
+    articles = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        url = clean(item.get("url"), 1000)
+        title = clean(item.get("title"), 500)
+        # NewsAPI keeps taken-down articles in results with the title "[Removed]".
+        if not title or title == "[Removed]" or not is_web_url(url):
+            continue
+        articles.append(
+            FetchedArticle(
+                url=url,
+                title=title,
+                source_name=clean((item.get("source") or {}).get("name"), 200),
+                published_at=parse_timestamp(item.get("publishedAt")),
+                description=clean(item.get("description"), 2000),
+                content=clean(item.get("content"), 2000),
+            )
+        )
+    return articles
+
+
 class NewsFetcher(ABC):
     name = "base"
 
@@ -121,23 +150,57 @@ class NewsApiFetcher(NewsFetcher):
                 f"{data.get('code', 'unknown')} - {str(data.get('message', ''))[:200]}"
             )
 
-        return [article for article in map(self._convert, data.get("articles") or []) if article]
+        return convert_articles(data.get("articles"))
 
-    @staticmethod
-    def _convert(item):
-        """NewsAPI article JSON -> FetchedArticle, or None if it's unusable."""
-        if not isinstance(item, dict):
-            return None
-        url = clean(item.get("url"), 1000)
-        title = clean(item.get("title"), 500)
-        # NewsAPI keeps taken-down articles in results with the title "[Removed]".
-        if not title or title == "[Removed]" or not is_web_url(url):
-            return None
-        return FetchedArticle(
-            url=url,
-            title=title,
-            source_name=clean((item.get("source") or {}).get("name"), 200),
-            published_at=parse_timestamp(item.get("publishedAt")),
-            description=clean(item.get("description"), 2000),
-            content=clean(item.get("content"), 2000),
-        )
+
+class GNewsFetcher(NewsFetcher):
+    """https://gnews.io — the fallback provider. Free plan: 100 requests per day,
+    at most 10 articles per request, and a truncated content excerpt."""
+
+    name = "gnews"
+    URL = "https://gnews.io/api/v4/search"
+    MAX_ARTICLES = 10  # the free plan's limit per request
+
+    def __init__(self, api_key):
+        self.api_key = api_key
+
+    def fetch(self, query, since):
+        if not self.api_key:
+            raise FetchError("GNEWS_API_KEY is not set.")
+
+        params = {
+            "q": query,
+            "lang": "en",
+            "from": since.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "sortby": "publishedAt",
+            "max": self.MAX_ARTICLES,
+            # GNews takes the key as a URL parameter, so the URL contains it. That's
+            # why the error messages below never include the URL or the exception text.
+            "apikey": self.api_key,
+        }
+
+        try:
+            response = requests.get(self.URL, params=params, timeout=10)
+        except requests.RequestException as error:
+            raise FetchError(f"GNews request failed: {type(error).__name__}") from error
+
+        try:
+            data = response.json()
+        except ValueError as error:
+            raise FetchError(f"GNews returned non-JSON (HTTP {response.status_code}).") from error
+
+        if response.status_code != 200 or not isinstance(data, dict) or "errors" in data:
+            errors = data.get("errors") if isinstance(data, dict) else None
+            raise FetchError(f"GNews error (HTTP {response.status_code}): {str(errors)[:200]}")
+
+        return convert_articles(data.get("articles"))
+
+
+def get_fetcher(config):
+    """Pick the provider named by NEWS_PROVIDER ("newsapi" or "gnews")."""
+    provider = config.get("NEWS_PROVIDER", "newsapi").strip().lower()
+    if provider == "newsapi":
+        return NewsApiFetcher(config.get("NEWSAPI_KEY", ""))
+    if provider == "gnews":
+        return GNewsFetcher(config.get("GNEWS_API_KEY", ""))
+    raise ValueError(f"Unknown NEWS_PROVIDER {provider!r}; use 'newsapi' or 'gnews'.")

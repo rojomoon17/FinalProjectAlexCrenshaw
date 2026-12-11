@@ -15,14 +15,17 @@ import requests
 from app.services import fetchers
 from app.services.fetchers import (
     FetchError,
+    GNewsFetcher,
     NewsApiFetcher,
     build_query,
+    get_fetcher,
     is_web_url,
     parse_timestamp,
 )
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NEWSAPI_SAMPLE = json.loads((FIXTURES / "newsapi_sample.json").read_text(encoding="utf-8"))
+GNEWS_SAMPLE = json.loads((FIXTURES / "gnews_sample.json").read_text(encoding="utf-8"))
 SINCE = datetime(2024, 4, 10)
 
 
@@ -143,3 +146,100 @@ def test_newsapi_network_and_format_failures(fake_requests, response):
     fake_requests["response"] = response
     with pytest.raises(FetchError):
         NewsApiFetcher("secret-key").fetch("q", SINCE)
+
+
+# --- GNews ------------------------------------------------------------------
+
+def test_gnews_converts_articles_and_drops_bad_urls(fake_requests):
+    fake_requests["response"] = FakeResponse(GNEWS_SAMPLE)
+
+    articles = GNewsFetcher("secret-key").fetch("q", SINCE)
+
+    assert [a.source_name for a in articles] == ["Example Security News", "Example Tech Daily"]
+    assert articles[0].published_at == datetime(2024, 4, 12, 14, 30)
+
+
+def test_gnews_request_parameters(fake_requests):
+    fake_requests["response"] = FakeResponse(GNEWS_SAMPLE)
+
+    GNewsFetcher("secret-key").fetch("my query", SINCE)
+
+    params = fake_requests["params"]
+    assert fake_requests["url"] == "https://gnews.io/api/v4/search"
+    assert params["q"] == "my query"
+    assert params["from"] == "2024-04-10T00:00:00Z"
+    assert params["max"] == 10
+    assert params["apikey"] == "secret-key"
+
+
+def test_gnews_missing_key(fake_requests):
+    with pytest.raises(FetchError, match="GNEWS_API_KEY"):
+        GNewsFetcher("").fetch("q", SINCE)
+    assert "url" not in fake_requests
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        FakeResponse({"errors": ["You did not provide an API key."]}, 401),
+        FakeResponse({"errors": {"q": "The query is invalid."}}, 400),
+        FakeResponse({"errors": ["Too many requests."]}, 429),
+        FakeResponse(ValueError("not json"), 502),
+        requests.ConnectionError("https://gnews.io/api/v4/search?apikey=secret-key"),
+    ],
+)
+def test_gnews_failures_never_leak_key(fake_requests, response):
+    fake_requests["response"] = response
+
+    with pytest.raises(FetchError) as error:
+        GNewsFetcher("secret-key").fetch("q", SINCE)
+
+    # GNews puts the key in the URL; requests' errors include the URL, so we
+    # must never copy that text into our own error message.
+    assert "secret-key" not in str(error.value)
+
+
+# --- Both providers ---------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "fetcher, sample",
+    [(NewsApiFetcher("k"), NEWSAPI_SAMPLE), (GNewsFetcher("k"), GNEWS_SAMPLE)],
+    ids=["newsapi", "gnews"],
+)
+def test_providers_produce_identical_articles(fake_requests, fetcher, sample):
+    """The contract: the same stories from either provider come out identical,
+    so the rest of the app can't tell (and doesn't care) which one is in use."""
+    fake_requests["response"] = FakeResponse(sample)
+
+    articles = fetcher.fetch("q", SINCE)
+
+    assert [(a.url, a.title, a.source_name, a.published_at, a.description) for a in articles] == [
+        (
+            "https://news.example.com/panos-cve-2024-3400",
+            "Attackers exploit PAN-OS flaw CVE-2024-3400",
+            "Example Security News",
+            datetime(2024, 4, 12, 14, 30),
+            "TEST FIXTURE. Palo Alto Networks warns of active exploitation.",
+        ),
+        (
+            "https://tech.example.org/ransomware-hospitals",
+            "New ransomware group targets hospitals",
+            "Example Tech Daily",
+            datetime(2024, 4, 13, 8, 0),
+            "TEST FIXTURE. No CVE ID in this one.",
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    "provider, expected_class",
+    [("newsapi", NewsApiFetcher), ("gnews", GNewsFetcher), (" GNews ", GNewsFetcher)],
+)
+def test_get_fetcher_follows_config(provider, expected_class):
+    config = {"NEWS_PROVIDER": provider, "NEWSAPI_KEY": "a", "GNEWS_API_KEY": "b"}
+    assert isinstance(get_fetcher(config), expected_class)
+
+
+def test_get_fetcher_rejects_unknown_provider():
+    with pytest.raises(ValueError, match="Unknown NEWS_PROVIDER"):
+        get_fetcher({"NEWS_PROVIDER": "bing"})
