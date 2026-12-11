@@ -33,12 +33,18 @@ INF 601 – Advanced Programming in Python · Final Project · Alex Crenshaw
 
 - **Accounts**: register, log in, log out (Flask-Login, hashed passwords, CSRF on every form).
 - **Topics**: follow up to 20 topics or vendors (e.g. `ransomware`, `microsoft`, `cisco`).
+  Suggestions appear as you type (curated terms plus the most common vendors in the KEV
+  catalog), and one-click buttons offer popular starter topics.
 - **Personal feed**: security news matching your topics, with search, a topic filter, a date
   range and an *actively exploited only* filter.
 - **Actively exploited flag**: articles that mention a CVE in CISA's KEV catalog get a red badge.
 - **Article details**: each CVE an article mentions, with KEV details (vendor, product, date
   added, federal due date, ransomware use, required action).
 - **Bookmarks with notes**.
+- **Interface**: a dark, hand-written CSS theme (no framework or CDN). The feed has a sidebar
+  with filters, your topics and a data-freshness note, plus summary counts above the articles.
+  Red is used only for *actively exploited*. Times show as "3h ago", with the exact UTC time
+  on hover.
 - **MCP server**: five tools that let an AI agent read your feed, look up CVEs and save bookmarks,
   limited to your own data.
 
@@ -238,10 +244,12 @@ You can replace or revoke the token on the same page.
 
 ### Using it with Claude Code
 
-Register the server once (this stores it in your local Claude Code settings, not in the repo):
+Register the server once (this stores it in your local Claude Code settings, not in the repo).
+`--scope user` makes it available in every folder; without it, it's only registered for the
+folder you run the command in:
 
 ```powershell
-claude mcp add perception-check -- C:\path\to\FinalProjectAlexCrenshaw\.venv\Scripts\python.exe C:\path\to\FinalProjectAlexCrenshaw\mcp_server\server.py
+claude mcp add --scope user perception-check -- C:\path\to\FinalProjectAlexCrenshaw\.venv\Scripts\python.exe C:\path\to\FinalProjectAlexCrenshaw\mcp_server\server.py
 claude mcp list        # should show perception-check as connected
 ```
 
@@ -264,7 +272,7 @@ summarizes. Ask it to bookmark an article to see `save_bookmark`.
 .venv\Scripts\python -m pytest
 ```
 
-207 tests run in about 35 seconds, with no network access (API responses come from fixture files
+225 tests run in under a minute, with no network access (API responses come from fixture files
 in `tests/fixtures/`).
 
 | File | Covers |
@@ -276,6 +284,8 @@ in `tests/fixtures/`).
 | `test_ingest.py` | Fetch job: dedupe, CVE linking, skip interval, 24-hour-delay overlap, failure isolation |
 | `test_scheduler.py` | Scheduler starts once, only on web requests, and jobs survive errors |
 | `test_topics.py`, `test_feed.py`, `test_articles.py`, `test_bookmarks.py` | Features plus per-user checks |
+| `test_suggestions.py` | Topic suggestions and starter buttons, never showing other users' topics |
+| `test_filters.py` | The relative-time and UTC template filters |
 | `test_authorization.py` | Every route requires login, and a cross-user matrix that must all return 404 |
 | `test_mcp_tokens.py`, `test_mcp_tools.py`, `test_mcp_server.py` | Token handling, tool scoping, read-only behaviour, write guard, untrusted-text cleaning |
 
@@ -302,6 +312,9 @@ This section separates what the AI did from what I did.
   - Other users' topic names leaking onto shared articles.
   - The GNews key appearing in error messages.
   - The MCP token being exposed by flashing it into the session cookie.
+- **Later features.** Built the topic suggestions (type-ahead list and starter buttons) and the
+  dark interface redesign, then checked every page by rendering it with sample data and taking
+  headless-browser screenshots.
 - **Diagnosis.** Confirmed that the SSL errors also affected the app's own API calls, explained how
   Avast's HTTPS scanning causes them, and recommended exceptions rather than disabling certificate
   verification.
@@ -314,6 +327,9 @@ This section separates what the AI did from what I did.
   - demo with Claude Code;
   - pin the MCP SDK below 2.0 to keep FastMCP, as in Mini Project 7;
   - use `# Final Project` as the file header.
+- Asked for the topic suggestions feature, and chose the redesign direction: a dark
+  "security ops" look, hand-written CSS instead of a framework, and a bigger layout redesign.
+- Asked for the MCP page's setup text to be made generic rather than specific to my machine.
 - Signed up for the NewsAPI and GNews keys and set up `.env`.
 - Identified Avast antivirus as the likely cause of the SSL and download errors on my machine.
   > **TODO (Alex):** say what you changed in Avast to fix it.
