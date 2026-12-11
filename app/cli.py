@@ -30,3 +30,19 @@ def register_cli(app):
             # ClickException prints the message and exits with status 1.
             raise click.ClickException(f"KEV sync failed, previous copy kept. {error}")
         click.echo(f"KEV catalog synced: {count} entries.")
+
+    @app.cli.command("fetch-news")
+    @click.option("--force", is_flag=True, help="Fetch even topics fetched recently.")
+    def fetch_news_command(force):
+        """Fetch news for every followed topic from the configured provider."""
+        from app.services.ingest import run_fetch
+
+        summary = run_fetch(force=force)
+        click.echo(
+            f"Fetched {len(summary.fetched)} topic(s), skipped {len(summary.skipped)} "
+            f"(fetched recently), {summary.new_articles} new article(s)."
+        )
+        for error in summary.errors:
+            click.echo(f"  Error - {error}", err=True)
+        if summary.errors:
+            raise SystemExit(1)
