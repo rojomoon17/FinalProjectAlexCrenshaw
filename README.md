@@ -47,6 +47,8 @@ INF 601 – Advanced Programming in Python · Final Project · Alex Crenshaw
   on hover.
 - **MCP server**: five tools that let an AI agent read your feed, look up CVEs and save bookmarks,
   limited to your own data.
+- **"Roll a perception check"**: a Claude Code skill (and a matching MCP prompt) that turns your
+  feed into a briefing explaining the actively exploited vulnerabilities.
 
 ## How it works
 
@@ -260,6 +262,25 @@ Then, in Claude Code:
 Claude Code calls `get_my_feed`, then `get_article_cves` or `check_kev` for flagged articles, and
 summarizes. Ask it to bookmark an article to see `save_bookmark`.
 
+### "Roll a perception check"
+
+The repo ships a standard briefing in two forms. Both ask for the same format: a count of actively
+exploited vulnerabilities, then one entry per CVE explaining what it is, ransomware use, CISA's fix
+deadline and the required action, then other notable stories and a coverage note.
+
+- **Claude Code skill** (`.claude/skills/perception-check/SKILL.md`). Just say *"Roll a perception
+  check"* (or *"perception check for this month"*). It works automatically inside this project
+  folder. To use it from any folder, copy it to your personal skills:
+  ```powershell
+  Copy-Item -Recurse .claude\skills\perception-check $HOME\.claude\skills\
+  ```
+  The skill pre-approves only the four read tools, so Claude still asks before bookmarking.
+- **MCP prompt** `perception_check` (`mcp_server/briefing.py`), for any MCP app that supports
+  prompts. In Claude Code it appears as `/mcp__perception-check__perception_check`, with an
+  optional `days` argument (1–30, default 7).
+
+If you change the briefing format, change both files.
+
 ### Live demo
 
 > **TODO (Alex):** paste the transcript or screenshots from your real demo run here: the prompt,
@@ -272,7 +293,7 @@ summarizes. Ask it to bookmark an article to see `save_bookmark`.
 .venv\Scripts\python -m pytest
 ```
 
-225 tests run in under a minute, with no network access (API responses come from fixture files
+231 tests run in under a minute, with no network access (API responses come from fixture files
 in `tests/fixtures/`).
 
 | File | Covers |
@@ -287,6 +308,7 @@ in `tests/fixtures/`).
 | `test_suggestions.py` | Topic suggestions and starter buttons, never showing other users' topics |
 | `test_filters.py` | The relative-time and UTC template filters |
 | `test_authorization.py` | Every route requires login, and a cross-user matrix that must all return 404 |
+| `test_briefing.py` | The perception-check prompt (period, day limits, registered on the server) and the skill file |
 | `test_mcp_tokens.py`, `test_mcp_tools.py`, `test_mcp_server.py` | Token handling, tool scoping, read-only behaviour, write guard, untrusted-text cleaning |
 
 The MCP server was also tested end to end: it was started as a real stdio process and driven by
@@ -315,6 +337,8 @@ This section separates what the AI did from what I did.
 - **Later features.** Built the topic suggestions (type-ahead list and starter buttons) and the
   dark interface redesign, then checked every page by rendering it with sample data and taking
   headless-browser screenshots.
+- **Perception-check briefing.** Wrote the Claude Code skill, the matching MCP prompt and their
+  tests.
 - **Diagnosis.** Confirmed that the SSL errors also affected the app's own API calls, explained how
   Avast's HTTPS scanning causes them, and recommended exceptions rather than disabling certificate
   verification.
@@ -330,6 +354,8 @@ This section separates what the AI did from what I did.
 - Asked for the topic suggestions feature, and chose the redesign direction: a dark
   "security ops" look, hand-written CSS instead of a framework, and a bigger layout redesign.
 - Asked for the MCP page's setup text to be made generic rather than specific to my machine.
+- Came up with the "Roll a perception check" briefing idea and asked for it as both a personal
+  skill and one that ships with the repo.
 - Signed up for the NewsAPI and GNews keys and set up `.env`.
 - Identified Avast antivirus as the likely cause of the SSL and download errors on my machine.
   > **TODO (Alex):** say what you changed in Avast to fix it.

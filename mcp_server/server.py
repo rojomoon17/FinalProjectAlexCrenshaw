@@ -38,6 +38,7 @@ from app import create_app  # noqa: E402
 from app.extensions import db  # noqa: E402
 from app.services.mcp_tokens import find_user_by_token  # noqa: E402
 from mcp_server import tools  # noqa: E402
+from mcp_server.briefing import DEFAULT_DAYS, briefing_prompt  # noqa: E402
 from mcp_server.guard import install_write_guard  # noqa: E402
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
@@ -87,7 +88,8 @@ def _call(function, *args):
 
 
 def build_server(user_id):
-    """Create the FastMCP server with its five tools, all bound to `user_id`."""
+    """Create the FastMCP server with its five tools (all bound to `user_id`) and
+    its one prompt."""
     mcp = FastMCP("perception-check", instructions=INSTRUCTIONS)
 
     @mcp.tool()
@@ -126,6 +128,12 @@ def build_server(user_id):
         Saving an already-bookmarked article updates its note. This is the only tool
         that changes anything; use it only when the user asks."""
         return _call(tools.save_bookmark, user_id, article_id, note)
+
+    @mcp.prompt()
+    def perception_check(days: int = DEFAULT_DAYS) -> str:
+        """Roll a perception check: a briefing on your feed that explains the actively
+        exploited vulnerabilities. days: how far back to look (1-30, default 7)."""
+        return briefing_prompt(days)
 
     return mcp
 
