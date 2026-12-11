@@ -98,6 +98,20 @@ a { color: var(--accent); }
   cursor: pointer;
 }
 
+.starters { margin: 1.5rem 0; }
+.starters h2 { font-size: 1.05rem; margin-bottom: 0.5rem; }
+.starter-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip-button {
+  background: #eef1f6;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.chip-button:hover { background: #dfe6f1; border-color: var(--accent); }
+
 .topic-list { list-style: none; padding: 0; }
 .topic-row {
   display: flex;

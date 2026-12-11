@@ -10,6 +10,7 @@ from flask_login import current_user, login_required
 from app.extensions import db
 from app.forms import TopicForm
 from app.models import Topic
+from app.services.suggestions import starter_topics, topic_suggestions
 
 bp = Blueprint("topics", __name__, url_prefix="/topics")
 
@@ -37,7 +38,15 @@ def index():
         return redirect(url_for("topics.index"))
 
     topics = sorted(current_user.topics, key=lambda topic: topic.name)
-    return render_template("topics.html", form=form, topics=topics, max_topics=MAX_TOPICS_PER_USER)
+    followed = [topic.name for topic in topics]
+    return render_template(
+        "topics.html",
+        form=form,
+        topics=topics,
+        max_topics=MAX_TOPICS_PER_USER,
+        suggestions=topic_suggestions(exclude=followed),
+        starters=starter_topics(exclude=followed),
+    )
 
 
 @bp.route("/<int:topic_id>/unfollow", methods=["POST"])

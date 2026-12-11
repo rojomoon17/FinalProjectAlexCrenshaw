@@ -49,21 +49,27 @@ class RegisterForm(FlaskForm):
             raise ValidationError("That username is taken.")
 
 
-def _clean_topic(value):
+# Rules for topic names, also used to check the suggestions (services/suggestions.py).
+# The allowed characters matter for security: topics are put inside quotes in the
+# news API query (see build_query), so quotes and brackets are not allowed.
+TOPIC_PATTERN = r"^[a-z0-9 .+-]+$"
+TOPIC_MIN_LENGTH = 2
+TOPIC_MAX_LENGTH = 40
+
+
+def clean_topic(value):
     """Lowercase and collapse repeated spaces: "  Palo   Alto " -> "palo alto"."""
     return " ".join(value.split()).lower() if value else value
 
 
 class TopicForm(FlaskForm):
-    # The allowed characters matter for security: topics are put inside quotes in
-    # the news API query (see build_query), so quotes and brackets are not allowed.
     name = StringField(
         "Topic or vendor",
-        filters=[_clean_topic],
+        filters=[clean_topic],
         validators=[
             DataRequired(),
-            Length(min=2, max=40),
-            Regexp(r"^[a-z0-9 .+-]+$", message="Use letters, numbers, spaces and . + - only."),
+            Length(min=TOPIC_MIN_LENGTH, max=TOPIC_MAX_LENGTH),
+            Regexp(TOPIC_PATTERN, message="Use letters, numbers, spaces and . + - only."),
         ],
     )
     submit = SubmitField("Follow")

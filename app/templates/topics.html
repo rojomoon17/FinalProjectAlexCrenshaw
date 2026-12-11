@@ -10,9 +10,32 @@
 
   <form method="post" class="card form">
     {{ form.hidden_tag() }}
-    {{ render_field(form.name, placeholder="e.g. palo alto", maxlength=40) }}
+    {# list="topic-suggestions" connects the field to the <datalist> below: the browser
+       shows matching suggestions as you type. You can still type any valid topic. #}
+    {{ render_field(form.name, placeholder="Start typing, e.g. palo alto", maxlength=40,
+                    list="topic-suggestions", autocomplete="off") }}
+    <datalist id="topic-suggestions">
+      {% for name in suggestions %}<option value="{{ name }}">{% endfor %}
+    </datalist>
     {{ form.submit(class="button") }}
   </form>
+
+  {% if starters and topics|length < max_topics %}
+    <section class="starters">
+      <h2>Popular topics to get started</h2>
+      <div class="starter-list">
+        {# Each button is its own small form that submits the same "follow" form above,
+           so it gets the same validation and CSRF protection. #}
+        {% for name in starters %}
+          <form method="post" action="{{ url_for('topics.index') }}" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="name" value="{{ name }}">
+            <button type="submit" class="chip-button">+ {{ name }}</button>
+          </form>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
 
   <h2>Following {{ topics|length }} of {{ max_topics }}</h2>
   {% if topics %}
